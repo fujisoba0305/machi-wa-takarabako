@@ -64,18 +64,22 @@ export function loadActiveAdventure(storage: StorageLike): ActiveAdventure | nul
   } catch { return null; }
 }
 
-export function requestAdventurePosition(): Promise<PositionFix> {
+export function requestAdventurePosition(signal?: AbortSignal): Promise<PositionFix> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) { reject(new Error('現在地の確認を中止しました。')); return; }
     if (!navigator.geolocation) { reject(new Error('この端末では現在地を取得できません。')); return; }
     let settled = false;
-    const fail = (message: string) => { if (settled) return; settled = true; clearTimeout(timer); reject(new Error(message)); };
+    const fail = (message: string) => { if (settled) return; settled = true; cleanup(); reject(new Error(message)); };
     const timer = setTimeout(() => fail('現在地を取得できませんでした（GPS無応答）。冒険は保存されています。もう一度試してください。'), 12000);
+    const abort = () => fail('現在地の確認を中止しました。');
+    const cleanup = () => { clearTimeout(timer); signal?.removeEventListener('abort', abort); };
+    signal?.addEventListener('abort', abort, { once: true });
     try { navigator.geolocation.getCurrentPosition(position => {
       if (settled) return;
       const fix = { latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy, timestamp: position.timestamp };
       if (!validFix(fix) || Date.now() - fix.timestamp > 30000 || fix.timestamp > Date.now() + 5000) {
         fail('新しい現在地を確認できませんでした。取得日時または位置データを確認できないため使っていません。もう一度試してください。');
-      } else { settled = true; clearTimeout(timer); resolve(fix); }
+      } else { settled = true; cleanup(); resolve(fix); }
     }, error => fail(error.code === 1 ? '現在地を取得できませんでした（位置情報の許可なし）。Safariの位置情報設定を確認して再試行してください。' : error.code === 3 ? '現在地を取得できませんでした（GPS取得タイムアウト）。少し待ってもう一度試してください。' : '現在地を取得できませんでした（GPS位置取得不能）。通信状態を確認し、少し待ってもう一度試してください。'),
     { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }); } catch { fail('現在地の取得を開始できませんでした。位置情報設定を確認し、もう一度試してください。'); }
   });
@@ -92,10 +96,22 @@ export class AdventureSession {
   current: ActiveAdventure | null;
   private generation = 0;
   private busy = false;
+  private arrivalAbort: AbortController | null = null;
   constructor(private storage: StorageLike, private locate = requestAdventurePosition, private locateDeparture = locate) {
     this.current = loadActiveAdventure(storage);
   }
-  cancelPending() { this.generation++; this.busy = false; }
+  cancelPending() { this.generation++; this.busy = false; this.arrivalAbort?.abort(); this.arrivalAbort = null; }
+  /** Only abandon an uncompleted normal walk; never reconcile rewards or date state. */
+  endWalking(expectedId: string): boolean {
+    if (!this.current || this.current.id !== expectedId || this.current.rewardClaimed) return false;
+    this.cancelPending();
+    const saved = loadActiveAdventure(this.storage);
+    if (!saved || saved.id !== expectedId || saved.rewardClaimed) return false;
+    this.storage.removeItem(ACTIVE_ADVENTURE_KEY);
+    if (this.storage.getItem(ACTIVE_ADVENTURE_KEY) !== null) throw new Error('保存したお散歩を解除できませんでした。もう一度お試しください。');
+    this.current = null;
+    return true;
+  }
   reset() {
     this.cancelPending();
     this.storage.removeItem(ACTIVE_ADVENTURE_KEY);
@@ -141,7 +157,9 @@ export class AdventureSession {
     const generation = ++this.generation;
     this.busy = true;
     try {
-      const fix = await this.locate();
+      const controller = new AbortController();
+      this.arrivalAbort = controller;
+      const fix = await this.locate(controller.signal);
       if (generation !== this.generation || this.current?.id !== adventure.id) return '';
       const saved = loadActiveAdventure(this.storage);
       if (!saved || saved.id !== adventure.id) return '冒険が変更されています。画面を再読み込みしてください。';

@@ -334,7 +334,7 @@ const [trialReport,setTrialReport]=useState('');
 const trialAbortRef=useRef<AbortController|null>(null);
 useEffect(()=>()=>{trialAbortRef.current?.abort();cancelWalkingTrial();},[]);
 const departureAbort=useRef<AbortController|null>(null);
-const [adventureSession] = useState(() => new AdventureSession(localStorage, () => requestAccountPosition(requestAdventurePosition), () => {departureAbort.current?.abort();const controller=new AbortController();departureAbort.current=controller;return requestAccountPosition(()=>requestDeparturePosition({signal:controller.signal}));}));
+const [adventureSession] = useState(() => new AdventureSession(localStorage, signal => requestAccountPosition(() => requestAdventurePosition(signal)), () => {departureAbort.current?.abort();const controller=new AbortController();departureAbort.current=controller;return requestAccountPosition(()=>requestDeparturePosition({signal:controller.signal}));}));
 const [dateSession] = useState(() => new DateAdventureSession(localStorage, () => requestAccountPosition(requestAdventurePosition)));
 const [restoredDate] = useState(() => dateSession.current);
 const [restoredAdventure] = useState(() => adventureSession.current);
@@ -2018,6 +2018,24 @@ const adventure = adventureSession.current;
 if (!isWalkingAdventure(adventure) || isAdventureBusy) return;
 navigateAdventureMap(adventure.departure, adventure.target);
 }
+function endWalkingAdventure(): string | undefined {
+  const adventure = adventureSession.current;
+  if (!isWalkingAdventure(adventure)) return 'お散歩の状態が変わりました。画面を再読み込みしてください。';
+  try {
+    if (!adventureSession.endWalking(adventure.id)) return 'お散歩の状態が変わりました。画面を再読み込みしてください。';
+  } catch { return 'お散歩の終了を保存できませんでした。保存設定を確認して、もう一度お試しください。'; }
+  adventureOperationRef.current++;
+  departureAbort.current?.abort();
+  setIsAdventureBusy(false);
+  setAdventureMessage('');
+  setNearbySpot(null);
+  setSelectedGachaTreasure(null);
+  setSpotDistance(null);
+  setHasArrivedAtNormalSpot(false);
+  setScreen('home');
+  return undefined;
+}
+
 async function confirmNormalArrival() {
 if (isAdventureBusy) return;
 const operation = ++adventureOperationRef.current;
@@ -2299,6 +2317,7 @@ message={adventureMessage}
 onDiscover={() => {setTreasureLocationError('冒険の目的地への投稿は、GPS到着確認後に行えます。途中の発見はホームの「今いる場所を宝物にする」から投稿できます。');}}
 onNavigate={resumeAdventureNavigation}
 onArrive={confirmNormalArrival}
+onEnd={endWalkingAdventure}
 />
 ) : screen === 'home' ? (
 <section className="home-screen">

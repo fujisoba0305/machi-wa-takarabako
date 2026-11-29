@@ -305,3 +305,53 @@ it('can resume the draft after a pending GPS retry is abandoned by navigation',a
 it.each(['POST_EXPIRED','POST_STALE'])('preserves two photos, name, description and category and retries after %s',async code=>{const {PostingError}=await import('./features/onsitePosting');await seed();await mount();await click('宝物を見つけた！');await selectTwoPhotos();await act(async()=>Simulate.change(container.querySelector('textarea')!,{target:{value:'消さない説明文'}} as never));vi.mocked(createTreasure).mockRejectedValueOnce(new PostingError(code,'位置確認の期限が切れています。GPSを再取得してください。'));await act(async()=>Simulate.submit(container.querySelector('form')!));expect(container.querySelector<HTMLInputElement>('input[placeholder="例：路地裏の小さな喫茶店"]')!.value).toBe('2枚の宝物');expect(container.querySelector('textarea')!.value).toBe('消さない説明文');expect(container.querySelector('select')!.value).toBe('📷 写真スポット');expect(container.textContent).toContain('GPSを再取得');expect(vi.mocked(uploadTreasureImage).mock.calls.map(c=>c[0].name)).toEqual(['first.jpg','second.jpg']);await click('投稿用の現在地だけ再取得する');await act(async()=>Simulate.submit(container.querySelector('form')!));expect(vi.mocked(uploadTreasureImage).mock.calls.map(c=>c[0].name)).toEqual(['first.jpg','second.jpg','first.jpg','second.jpg']);expect(vi.mocked(createTreasure).mock.calls[1][0]).toMatchObject({name:'2枚の宝物',comment:'消さない説明文',category:'📷 写真スポット'});expect(container.textContent).toContain('宝物を登録しました');});
 
 it('opens the two-tab book only from the collection screen and tracks bottom navigation',async()=>{await seed();await mount();await click('ホーム');const before=localStorage.getItem('machiTakarabakoExp');await click('図鑑');expect(container.querySelectorAll('[role=tab]')).toHaveLength(2);expect(container.querySelector('.bottom-nav button[aria-current=page]')?.textContent).toContain('図鑑');await click('🧭');expect(container.textContent).toContain('宝物図鑑');await click('マイページ');expect(container.querySelectorAll('[role=tab]')).toHaveLength(0);expect(container.querySelector('.bottom-nav button[aria-current=page]')?.textContent).toContain('マイページ');expect(container.textContent).toContain('たからん');expect(localStorage.getItem('machiTakarabakoExp')).toBe(before);});
+
+
+describe('early walking termination', () => {
+  function noRewards() {
+    expect(incrementTreasureDiscovery).not.toHaveBeenCalled();
+    expect(submitTreasureRating).not.toHaveBeenCalled();
+    expect(createTreasure).not.toHaveBeenCalled();
+    expect(uploadTreasureImage).not.toHaveBeenCalled();
+    expect(localStorage.getItem('machiTakarabakoExp')).toBe('0');
+  }
+  it('cancels the confirmation without changing the saved walk', async () => {
+    await seed(true); await mount(); const original = localStorage.getItem(ACTIVE_ADVENTURE_KEY);
+    await click('お散歩を終了');
+    expect(container.querySelector('[role="alertdialog"]')?.textContent).toContain('目的地に到着していません。お散歩を終了しますか？');
+    await click('散歩に戻る');
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBe(original);
+    expect(container.querySelector('.walking-screen')).not.toBeNull(); noRewards();
+  });
+  it('ends only the current walk, preserves existing records and stays ended after reload', async () => {
+    await seed(true); await mount();
+    const before = Object.fromEntries(Object.keys(localStorage).filter(k => k !== ACTIVE_ADVENTURE_KEY).map(k => [k, localStorage.getItem(k)]));
+    await click('お散歩を終了'); await click('終了する');
+    expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBeNull();
+    expect(container.querySelector('.walking-screen')).toBeNull(); noRewards();
+    for (const [key, value] of Object.entries(before)) expect(localStorage.getItem(key), key).toBe(value);
+    await reload(); expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBeNull();
+    expect(container.querySelector('.walking-screen')).toBeNull(); noRewards();
+  });
+  it('ends during arrival GPS and ignores its delayed successful response', async () => {
+    await seed(true); await mount(); deferGPS = true;
+    await click('到着した！'); const late = pendingGPS; expect(late).not.toBeNull();
+    await click('お散歩を終了'); await click('終了する');
+    await act(async () => late!(fix()));
+    expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBeNull();
+    expect(container.querySelector('.walking-screen')).toBeNull();
+    expect(container.textContent).not.toContain('到着を確認しました'); noRewards();
+  });
+  it('keeps the walk and offers retry if local storage cannot remove it', async () => {
+    await seed(); await mount(); const original = localStorage.getItem(ACTIVE_ADVENTURE_KEY);
+    const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw Error('blocked'); });
+    try {
+      await click('お散歩を終了'); await click('終了する');
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('終了を保存できませんでした');
+      expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBe(original);
+      expect(container.querySelector('.walking-screen')).not.toBeNull(); noRewards();
+    } finally { remove.mockRestore(); }
+    await click('終了する'); expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBeNull();
+  });
+});

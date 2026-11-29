@@ -1,5 +1,5 @@
 import { IconText } from './AppIcon';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ActiveAdventure } from '../features/activeAdventure';
 import { WALKING_MISSION, walkingDestination } from '../features/walkingAdventure';
 
@@ -11,10 +11,18 @@ type Props = {
   onDiscover: () => void;
   onNavigate: () => void;
   onArrive: () => void;
+  onEnd: () => string | undefined;
 };
-export function WalkingScreen({ adventure, busy, registering, message, onDiscover, onNavigate, onArrive }: Props) {
+export function WalkingScreen({ adventure, busy, registering, message, onDiscover, onNavigate, onArrive, onEnd }: Props) {
   const destination = walkingDestination(adventure);
   const [failedImage, setFailedImage] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [endError, setEndError] = useState('');
+  const endButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (confirming) cancelButton.current?.focus(); }, [confirming]);
+  const continueWalking = () => { setConfirming(false); setEndError(''); endButton.current?.focus(); };
   return <section className="walking-screen" aria-label="冒険中のウォーキング">
     <header className="walking-header">
       <p className="walking-eyebrow">街は宝箱</p>
@@ -36,14 +44,25 @@ export function WalkingScreen({ adventure, busy, registering, message, onDiscove
       <small>見つけたら、写真とひとことで残してみよう。</small>
     </section>
     <div className="walking-actions">
-      <button type="button" className="walking-discover" disabled={busy || registering} onClick={onDiscover}>
+      <button type="button" className="walking-discover" disabled={busy || registering || confirming} onClick={onDiscover}>
         <IconText text={registering ? '📍 今いる場所を確認中…' : '💎 宝物を見つけた！'} />
       </button>
-      <button type="button" className="walking-navigate" disabled={busy || registering} onClick={onNavigate}><IconText text="🧭 ナビを再開する" /></button>
-      <button type="button" className="walking-arrive" disabled={busy || registering || adventure.rewardClaimed} onClick={onArrive}>
+      <button type="button" className="walking-navigate" disabled={busy || registering || confirming} onClick={onNavigate}><IconText text="🧭 ナビを再開する" /></button>
+      <button type="button" className="walking-arrive" disabled={busy || registering || confirming || adventure.rewardClaimed} onClick={onArrive}>
         <IconText text={busy ? '📍 現在地を確認中…' : '📍 到着した！'} />
       </button>
+      <button type="button" className="walking-end" ref={endButton} disabled={confirming} onClick={() => setConfirming(true)}>お散歩を終了</button>
     </div>
+    {confirming && <div className="walking-end-backdrop"><div className="walking-end-dialog" role="alertdialog" aria-modal="true" aria-labelledby="walking-end-title" onKeyDown={event => {
+      if (event.key === 'Escape') { event.preventDefault(); continueWalking(); }
+      if (event.key === 'Tab') { event.preventDefault(); (document.activeElement === cancelButton.current ? confirmButton : cancelButton).current?.focus(); }
+    }}>
+      <h2 id="walking-end-title">目的地に到着していません。お散歩を終了しますか？</h2>
+      <p>途中終了では、訪問・発見・評価・EXP・報酬は追加されません。</p>
+      {endError && <p role="alert">{endError}</p>}
+      <button type="button" ref={cancelButton} onClick={continueWalking}>散歩に戻る</button>
+      <button type="button" ref={confirmButton} onClick={() => { const error = onEnd(); if (error) setEndError(error); }}>終了する</button>
+    </div></div>}
     {message && <p className="walking-message walking-glass" role="status"><IconText text={message} /></p>}
   </section>;
 }
