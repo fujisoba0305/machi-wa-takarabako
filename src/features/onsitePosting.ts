@@ -23,3 +23,12 @@ export function validatePostingValue(v:PostingValue){
  if(v.additional_image_url&&!v.image_url)throw new PostingError('POST_INVALID','追加写真には代表写真が必要です。');
 }
 export function canonicalPostingValue(v:PostingValue):PostingValue{validatePostingValue(v);return {name:v.name.trim(),comment:v.comment,category:v.category,latitude:v.latitude,longitude:v.longitude,image_url:v.image_url,additional_image_url:v.additional_image_url??null};}
+
+/** Version identifies the exact publication notice and conditions shown to the poster. */
+export const MAP_PUBLICATION_CONSENT_VERSION='map-publication-v1' as const;
+export type MapPublicationConsent={accepted:true;version:typeof MAP_PUBLICATION_CONSENT_VERSION};
+export function parseMapPublicationConsent(value:unknown):MapPublicationConsent|undefined{
+ if(value===undefined)return undefined;
+ if(!value||typeof value!=='object'||Object.keys(value).sort().join(',')!=='accepted,version'||(value as MapPublicationConsent).accepted!==true||(value as MapPublicationConsent).version!==MAP_PUBLICATION_CONSENT_VERSION)throw new PostingError('POST_INVALID','公開同意の内容を確認してください。');
+ return {accepted:true,version:MAP_PUBLICATION_CONSENT_VERSION};
+}

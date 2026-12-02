@@ -5146,3 +5146,15 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #087cb6; outlin
 .walking-end-dialog button { display: block; width: 100%; min-height: 48px; margin-top: 12px; border-radius: 12px; border: 1px solid #b99b83; background: white; color: #47372b; font-size: 16px; touch-action: manipulation; }
 .walking-end-dialog button:last-child { background: #70483a; color: white; }
 .walking-end-dialog button:focus-visible { outline: 3px solid #c67e19; outline-offset: 3px; }
+
+/* Shared by the real posting form and the non-submitting iPhone preview. */
+.map-publication-consent { min-width:0; padding:14px; border:1px solid #dfc791; border-radius:14px; background:#fff9e8; line-height:1.7; overflow-wrap:anywhere; }
+.map-publication-consent p { margin:0 0 10px; font-size:14px; }
+.map-publication-consent p:last-child { margin:10px 0 0; }
+.map-publication-consent summary { min-height:44px; padding:10px 0; cursor:pointer; box-sizing:border-box; }
+.map-publication-consent label { display:flex; align-items:flex-start; gap:10px; min-height:48px; padding:12px 4px; cursor:pointer; box-sizing:border-box; }
+.map-publication-consent input[type="checkbox"] { flex:0 0 24px; width:24px; height:24px; margin:2px 0 0; accent-color:#70483a; }
+
+.posting-category-picker {display:grid;gap:12px;min-width:0;} .posting-category-picker small {line-height:1.6;} .posting-category-picker select {font-size:16px;min-height:48px;max-width:100%;}
+
+.map-treasure-detail {display:grid;gap:12px;} .map-treasure-detail p {margin:0;line-height:1.7;} .map-detail-status {font-weight:700;color:#315b3b;} .map-detail-distance {padding:12px;border-radius:12px;background:#fffaf0;} .map-detail-departure {width:100%;min-height:52px;padding:14px 16px;border-radius:14px;background:#235e48;color:#fff;border:0;font-size:16px;font-weight:700;touch-action:manipulation;} .map-detail-departure:disabled {opacity:.55;}

@@ -3,7 +3,7 @@ import {createHash,randomBytes,randomUUID} from 'node:crypto';
 export type CardOptions={enabled?:boolean;supabaseUrl?:string;publishableKey?:string;serviceKey?:string;appOrigin?:string;timeoutMs?:number;fetcher?:typeof fetch;allowLoopbackTest?:boolean};
 const uuid=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
 const object=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
-const exact=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+const exact=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));
 const id=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0;
 const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
 const validDate=(s:unknown):s is string=>typeof s==='string'&&Number.isFinite(Date.parse(s));
@@ -74,7 +74,7 @@ export function createCardHandler(options:CardOptions={}){
    const response=await fetcher(new URL('/rest/v1/rpc/'+rpc,backend),{method:'POST',headers:{apikey:options.serviceKey!,Authorization:'Bearer '+options.serviceKey!,'Content-Type':'application/json'},body:JSON.stringify(args),signal:controller.signal,redirect:'error'});
    const data:unknown=await response.json();
    if(!response.ok){
-    const code=object(data)&&typeof data.message==='string'&&Object.hasOwn(messages,data.message)?data.message:object(data)&&['55P03','57014'].includes(String(data.code))?'CARD_UNCERTAIN':'CARD_NETWORK';
+    const code=object(data)&&typeof data.message==='string'&&Object.prototype.hasOwnProperty.call(messages,data.message)?data.message:object(data)&&['55P03','57014'].includes(String(data.code))?'CARD_UNCERTAIN':'CARD_NETWORK';
     error(code==='CARD_NETWORK'||code==='CARD_UNCERTAIN'?503:code==='CARD_RATE_LIMIT'?429:code.endsWith('CONFLICT')?409:403,code);
    }
    if(value.action==='profile'||value.action==='nickname'){

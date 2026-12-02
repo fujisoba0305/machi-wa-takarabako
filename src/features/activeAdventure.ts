@@ -122,7 +122,7 @@ export class AdventureSession {
     catch { throw new Error('冒険を保存できませんでした。ブラウザの保存設定を確認して、もう一度試してください。'); }
     this.current = a;
   }
-  async start(target: AdventureTarget, result: AdventureResult, measureRoute?: (departure: PositionFix, target: AdventureTarget) => Promise<number | null>): Promise<ActiveAdventure | null> {
+  async start(target: AdventureTarget, result: AdventureResult, measureRoute?: (departure: PositionFix, target: AdventureTarget) => Promise<number | null>, beforePersist?: (departure: PositionFix) => Promise<void>): Promise<ActiveAdventure | null> {
     if (this.busy) return null;
     if (this.current && sameTarget(this.current.target, target)) return this.current;
     if (!validCoordinates(target)) throw new Error('目的地の位置を確認できませんでした。');
@@ -137,6 +137,7 @@ export class AdventureSession {
       const startedAt = Date.now();
       const departureWalkingDistanceMeters = measureRoute ? await measureRoute(departure, fixedTarget).catch(() => null) : null;
       if (generation !== this.generation) return null;
+      if (beforePersist) { await beforePersist(departure); if (generation !== this.generation) return null; fixedResult.distanceKm=calculateDistance(departure.latitude,departure.longitude,fixedTarget.latitude,fixedTarget.longitude); }
       const adventure: ActiveAdventure = { version: 1, id: crypto.randomUUID(),
         target: fixedTarget, departure, startedAt, rewardClaimed: false,
         departureWalkingDistanceMeters: departureWalkingDistanceMeters !== null && Number.isFinite(departureWalkingDistanceMeters) && departureWalkingDistanceMeters >= 0 ? departureWalkingDistanceMeters : null,

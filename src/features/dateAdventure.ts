@@ -59,6 +59,13 @@ export class DateAdventureSession {
     if (this.current) { try { reconcileReward(storage, this.current); } catch { /* Retry on final confirmation. */ } }
   }
   cancelPending() { this.generation++; this.busy = false; }
+  /** Discard only a completed active pointer; do not reconcile or award rewards. */
+  clearCompleted() {
+    const saved=loadDateAdventure(this.storage);
+    if (this.current && !this.current.rewardClaimed || saved && !saved.rewardClaimed) throw Error('進行中のデートを先に完了してください。');
+    this.cancelPending();
+    this.storage.removeItem(DATE_ADVENTURE_KEY); if(this.storage.getItem(DATE_ADVENTURE_KEY)!==null)throw Error('完了済みデートの状態を解除できません。'); this.current = null;
+  }
   reset() {
     this.cancelPending();
     if (this.current) reconcileReward(this.storage, this.current);

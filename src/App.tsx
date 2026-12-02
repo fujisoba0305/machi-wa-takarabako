@@ -1,3 +1,9 @@
+import {useTreasureRelease} from './features/useTreasureRelease';
+import {assertPostingRelease,confirmPostingRelease,clientTreasureReleaseFlags} from './services/treasureRelease';
+import {startMapWalking,type StartPublicTreasureWalk} from './features/mapWalking';
+import {PostingCategoryPicker} from './components/PostingCategoryPicker';
+import {MapPublicationConsentField} from './components/MapPublicationConsent';
+import type {MapPublicationConsent} from './features/onsitePosting';
 import {VerifiedTreasureCard} from './components/VerifiedTreasureCard';
 import {verifiedGrowthEnabled} from './services/verifiedGrowth';
 import {PostingError,validatePostingFix,type PostingFix,type PostingMode} from './features/onsitePosting';
@@ -5,7 +11,7 @@ import {postingAccount,readPendingPosting} from './services/onsitePosting';
 import {HomeLocationStatus,type HomeLocationState} from './components/HomeLocationStatus';
 import {readHomeLocationPermission} from './services/homeLocationPermission';
 import {saveArrivedDiscovery,type PersonalDiscovery} from './features/personalDiscoveries';
-import {registrationCategories} from './features/treasureCategories';
+import {gachaMoodOptions,gachaFoodGenres} from './features/treasureCategories';
 import {PhotoThumbnails} from './components/PhotoThumbnails';
 import {requestDeparturePosition} from './services/departurePosition';
 import { matchesApproximateScope, searchApproximate } from './services/approximateSearch';
@@ -137,17 +143,7 @@ options: ['1km', '3km', '5km', '10km', '？km'],
 {
 key: 'mood',
 label: '気分',
-options: [
-'カフェ',
-'自然',
-'写真',
-'ストレス解消',
-'デート',
-'神社・お寺',
-'グルメ',
-'イベント',
-'おまかせ',
-],
+options: gachaMoodOptions,
 },
 {
 key: 'budget',
@@ -162,16 +158,7 @@ options: ['朝', '昼', '夕方', '夜'],
 {
 key: 'foodGenre',
 label: 'グルメジャンル',
-options: [
-'おまかせ',
-'和食',
-'イタリアン',
-'中華',
-'韓国料理',
-'ラーメン',
-'カレー',
-'スイーツ',
-],
+options: gachaFoodGenres,
 },
 {
 key: 'dateGenre',
@@ -320,7 +307,7 @@ image: File | null;
 additionalImage?: File | null;
 };
 
-const treasureCategories = registrationCategories;
+
 
 function requestCurrentCoordinates(signal?:AbortSignal,expectedUid?:string): ReturnType<typeof requestFreshSearchPosition> {
 return requestAccountPosition(()=>requestFreshSearchPosition({signal}),expectedUid);
@@ -356,6 +343,7 @@ const [searchFailureReason, setSearchFailureReason] = useState<SearchFailure | n
 const [screen, setScreenState] = useState<
 'home' | 'condition' | 'coin' | 'gacha' | 'searching' | 'result' | 'arrival' | 'walking' | 'treasure-register' | 'treasure-map' | 'my-page'
 >(isAccountPage() && !isOnboardingReturn() ? 'my-page' : (restoredDate ? 'result' : adventureRestoreScreen(restoredAdventure)));
+const releaseFeatures=useTreasureRelease(screen==='treasure-register'||screen==='treasure-map');
 const arrivalRatingRequestedRef = useRef(false);
 useEffect(() => {
 if (screen === 'result' && arrivalRatingRequestedRef.current) {
@@ -436,6 +424,7 @@ previous: TreasureRank;
 next: TreasureRank;
 } | null>(null);
 const [treasureName, setTreasureName] = useState('');
+const [mapConsent,setMapConsent]=useState<MapPublicationConsent|undefined>();
 const [treasureComment, setTreasureComment] = useState('');
 const [treasureCategory, setTreasureCategory] =
 useState<TreasureCategory | ''>('');
@@ -456,7 +445,7 @@ const postingUid=useRef('');
 const postingDraftActive=useRef(false);
 const postingTarget=useRef<Coordinates|null>(null);
 const postingSequence=useRef(0);
-const postingAttempt=useRef<{requestId:string;value:TreasureRegistration;row?:Treasure;images:Awaited<ReturnType<typeof uploadTreasureImage>>[]}|null>(null);
+const postingAttempt=useRef<{requestId:string;value:TreasureRegistration;row?:Treasure;mapConsent?:MapPublicationConsent;images:Awaited<ReturnType<typeof uploadTreasureImage>>[]}|null>(null);
 const [postingUncertain,setPostingUncertain]=useState(false);
 const [isTreasureLocationLoading, setIsTreasureLocationLoading] = useState(false);
 const [treasureLocationError, setTreasureLocationError] = useState('');
@@ -696,7 +685,7 @@ return false;
 
 function resetTreasureRegistration() {
 postingSequence.current++;postingDraftActive.current=false;postingAttempt.current=null;postingTarget.current=null;setPostingUncertain(false);
-setTreasureName('');
+setTreasureName('');setMapConsent(undefined);
 setTreasureComment('');
 setTreasureCategory('');
 setTreasureImage(null);
@@ -719,7 +708,7 @@ async function openTreasureRegistration(mode:PostingMode='daily') {
   if(pending){
    const row=pending.value;resetTreasureRegistration();postingDraftActive.current=true;postingUid.current=uid;postingTarget.current={latitude:row.latitude,longitude:row.longitude};
    const value:TreasureRegistration={name:row.name,comment:row.comment,category:row.category as TreasureCategory,latitude:row.latitude,longitude:row.longitude,image:null,additionalImage:null};
-   postingAttempt.current={requestId:pending.requestId,value,row,images:[]};setPostingMode(pending.mode);setTreasureName(row.name);setTreasureComment(row.comment);setTreasureCategory(row.category as TreasureCategory);setTreasureImagePreview(row.image_url);setAdditionalTreasurePreview(row.additional_image_url??null);setPostingUncertain(true);setTreasureLocation(null);setIsTreasureLocationLoading(false);setScreen('treasure-register');return;
+   postingAttempt.current={requestId:pending.requestId,value,row,mapConsent:pending.mapConsent,images:[]};setMapConsent(pending.mapConsent);setPostingMode(pending.mode);setTreasureName(row.name);setTreasureComment(row.comment);setTreasureCategory(row.category as TreasureCategory);setTreasureImagePreview(row.image_url);setAdditionalTreasurePreview(row.additional_image_url??null);setPostingUncertain(true);setTreasureLocation(null);setIsTreasureLocationLoading(false);setScreen('treasure-register');return;
   }
   const adventure=adventureSession.current;
   if(mode==='adventure'&&(!adventure?.rewardClaimed||!adventure.arrival||adventure.result.discovererUid!==uid))throw new PostingError('POST_ARRIVAL','このアカウントで目的地へのGPS到着確認を完了してから投稿してください。');
@@ -800,10 +789,12 @@ setIsTreasureSaving(true);
 setTreasureSaveError('');
 
 let saveStage: TreasureSaveStage = 'image_prepare';
-const attempt:{requestId:string;value:TreasureRegistration;row?:Treasure;images:Awaited<ReturnType<typeof uploadTreasureImage>>[]}=postingAttempt.current??{requestId:crypto.randomUUID(),value:registration,images:[]};
+const attempt:{requestId:string;value:TreasureRegistration;row?:Treasure;mapConsent?:MapPublicationConsent;images:Awaited<ReturnType<typeof uploadTreasureImage>>[]}=postingAttempt.current??{requestId:crypto.randomUUID(),value:registration,mapConsent,images:[]};
 postingAttempt.current=attempt;
 const uploadedImages=attempt.images;
 try {
+assertPostingRelease(attempt.row?.category??registration.category,!!attempt.mapConsent,releaseFeatures,postingUncertain);
+await confirmPostingRelease(attempt.row?.category??registration.category,!!attempt.mapConsent,clientTreasureReleaseFlags(),new AbortController().signal,postingUncertain);
 if(isTreasureLocationLoading)throw new PostingError('POST_BUSY','GPSの確認完了を待ってください。');
 if(await postingAccount()!==postingUid.current)throw new PostingError('POST_AUTH','アカウントが変わりました。入力は保持しています。');
 let fix=await requestCurrentCoordinates(undefined,postingUid.current);validatePostingFix(fix,postingTarget.current!);if(saveSequence!==postingSequence.current)throw new PostingError('POST_CANCELLED','画面またはアカウントが変わったため投稿を停止しました。入力は残っています。');setTreasureLocation(fix);
@@ -817,7 +808,7 @@ for(const [index,file] of [registration.image,registration.additionalImage].entr
 }
 fix=await requestCurrentCoordinates(undefined,postingUid.current);validatePostingFix(fix,postingTarget.current!);if(saveSequence!==postingSequence.current)throw new PostingError('POST_CANCELLED','画面またはアカウントが変わったため投稿を停止しました。入力は残っています。');setTreasureLocation(fix);
 saveStage='db_insert';
-await createTreasure(attempt.row??{name:registration.name,comment:registration.comment,category:registration.category,latitude:registration.latitude,longitude:registration.longitude,image_url:uploadedImages[0]?.publicUrl??null,...(registration.additionalImage?{additional_image_url:uploadedImages[1].publicUrl}:{})},{uid:postingUid.current,mode:postingMode,requestId:attempt.requestId,fix});
+await createTreasure(attempt.row??{name:registration.name,comment:registration.comment,category:registration.category,latitude:registration.latitude,longitude:registration.longitude,image_url:uploadedImages[0]?.publicUrl??null,...(registration.additionalImage?{additional_image_url:uploadedImages[1].publicUrl}:{})},{uid:postingUid.current,mode:postingMode,requestId:attempt.requestId,fix,...(attempt.mapConsent?{mapConsent:attempt.mapConsent}:{})});
 postingAttempt.current=null;postingDraftActive.current=false;setPostingUncertain(false);
 if(saveSequence!==postingSequence.current)return;
 setRegisteredTreasure(registration);
@@ -1991,6 +1982,24 @@ cancelAdventureOperation();
 return () => { adventureOperationRef.current++; departureAbort.current?.abort();adventureSession.cancelPending(); dateSession.cancelPending(); };
 }, [screen, normalTargetKey, nearbySpot, dateFinalSpot]);
 
+const mapStartInFlight=useRef(false);
+const startMapAdventure:StartPublicTreasureWalk=async(treasure,recheck,signal)=>{
+ if(mapStartInFlight.current)throw Error('出発を確認中です。');
+ if(isWalkingAdventure(adventureSession.current)||dateSession.current&&!dateSession.current.rewardClaimed)throw Error('進行中のお散歩・デートを先に終了してください。');
+ const uid=profileIdentity.current;if(!uid)throw Error('Googleログインを確認してください。');
+ const abortMapDeparture=()=>departureAbort.current?.abort();signal.addEventListener('abort',abortMapDeparture,{once:true});
+ mapStartInFlight.current=true;const operation=++adventureOperationRef.current;setIsAdventureBusy(true);
+ try{const adventure=await startMapWalking(adventureSession,treasure,recheck,{uid,name,signal,beforePersist:()=>{
+  if(operation!==adventureOperationRef.current||profileIdentity.current!==uid||dateSession.current&&!dateSession.current.rewardClaimed)throw Error('画面またはログイン状態が変わりました。もう一度確認してください。');
+  dateSession.clearCompleted();
+ }});
+ if(!adventure||signal.aborted||operation!==adventureOperationRef.current)return;
+ activeNormalSearchIdRef.current=null;trialAbortRef.current?.abort();cancelWalkingTrial();
+ setNearbySpot(null);setDateFinalSpot(null);setSelectedGachaTreasure(adventure.result.treasure);setChoices(adventure.result.choices as typeof choices);setSpotDistance(adventure.result.distanceKm);setCourseStep(1);setTrialSelection(null);setApproximateSelection(true);
+ normalArrivalRewardClaimedRef.current=false;setHasArrivedAtNormalSpot(false);rememberCurrentFix(adventure.departure);setAdventureMessage('地図で選んだ宝物へ出発しました。');setScreen('walking');
+ }finally{signal.removeEventListener('abort',abortMapDeparture);mapStartInFlight.current=false;if(operation===adventureOperationRef.current)setIsAdventureBusy(false);}
+};
+
 async function startNormalAdventure() {
 if (isAdventureBusy) return;
 const target = getNormalAdventureTarget();
@@ -2471,7 +2480,7 @@ disabled={isTreasureLocationLoading}
 <button type="button" aria-current={screen === 'treasure-map' ? 'page' : undefined} onClick={openTreasureMap}>もう一度読み込む</button>
 </div>
 ) : (
-<MyTreasureBook key={profileIdentity.current??'guest'} uid={profileIdentity.current??null} onExplore={() => setScreen('condition')} collectionProps={{
+<MyTreasureBook publicMapEnabled={releaseFeatures.publicMap} onStartPublicTreasure={startMapAdventure} key={profileIdentity.current??'guest'} uid={profileIdentity.current??null} onExplore={() => setScreen('condition')} collectionProps={{
  treasures:mapTreasures,
  ratingSummaries:mapTreasureRatingSummaries,
  ratingSummariesAvailable:areMapTreasureRatingsAvailable,
@@ -2555,6 +2564,7 @@ onClick={closeTreasureRegistration}
 <button type="button" disabled={isTreasureSaving||isTreasureLocationLoading} onClick={()=>void refreshPostingLocation()}>{isTreasureLocationLoading?'現在地を確認中…':'投稿用の現在地だけ再取得する'}</button>
 {postingUncertain&&<p role="alert">保存結果が不明です。内容を固定しています。「同じ投稿の保存を再確認する」で重複せず再確認できます。写真は削除していません。</p>}
 <fieldset disabled={isTreasureSaving||postingUncertain} style={{border:0,padding:0,margin:0,minWidth:0}}>
+{(releaseFeatures.automaticPublication||mapConsent)&&<MapPublicationConsentField value={mapConsent} onChange={setMapConsent} disabled={!releaseFeatures.automaticPublication}/>}
 <div className="treasure-location-card">
 <span aria-hidden="true"><IconText text="📍" /></span>
 <div>
@@ -2610,23 +2620,7 @@ rows={3}
 />
 </label>
 
-<label className="treasure-form-field">
-<span>カテゴリ</span>
-<select
-value={treasureCategory}
-onChange={(event) =>
-setTreasureCategory(event.target.value as TreasureCategory | '')
-}
-required
->
-<option value="">選んでください</option>
-{treasureCategories.map((category) => (
-<option key={category} value={category}>
-{plainIconLabel(category)}
-</option>
-))}
-</select>
-</label>
+<PostingCategoryPicker allowChildren={releaseFeatures.categoryHierarchy} value={treasureCategory} onChange={value=>setTreasureCategory(value as TreasureCategory | '')}/>
 
 </fieldset>
 {treasureSaveError && (

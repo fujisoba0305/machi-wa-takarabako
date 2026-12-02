@@ -1,4 +1,4 @@
-import {newCategoryMatchesMood} from './treasureCategories';
+import {newCategoryMatchesMood,postingCategoryParts} from './treasureCategories';
 import type { Treasure } from '../services/treasures';
 import { calculateDistance } from './distance';
 
@@ -57,12 +57,13 @@ distanceRangeKm: { min: number; max: number },
 foodGenre = ''
 ): RegisteredTreasureCandidate[] {
 // Existing treasure records have no cuisine field. Do not guess from their names.
-if (mood === 'グルメ' && foodGenre && foodGenre !== 'おまかせ') return [];
+// Only explicit child cuisine is eligible for a specific genre; legacy names are never guessed.
 return treasures.flatMap((treasure) => {
 if (
 !Number.isFinite(treasure.latitude) ||
 !Number.isFinite(treasure.longitude) ||
-!matchesTreasureMood(treasure.category, mood)
+!matchesTreasureMood(treasure.category, mood) ||
+(mood==='グルメ'&&foodGenre&&foodGenre!=='おまかせ'&&(postingCategoryParts(treasure.category)?.parent!=='🍜 グルメ'||postingCategoryParts(treasure.category)?.child!==foodGenre))
 ) {
 return [];
 }

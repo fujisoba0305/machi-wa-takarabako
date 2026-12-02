@@ -1,0 +1,2 @@
+import {configuredPublicTreasureMap} from './publicTreasureMap.js';import type {ReleaseEnvironment} from './treasureRelease.js';
+export async function publicMapEndpoint(method:string,query:Record<string,unknown>,env:ReleaseEnvironment,request:typeof fetch=fetch){if(env.PUBLIC_TREASURE_MAP_ENABLED!=='on')return {status:503,body:{code:'MAP_DISABLED'}};return configuredPublicTreasureMap(method,query,{url:env.SUPABASE_URL||env.VITE_SUPABASE_URL,key:env.SUPABASE_SERVICE_ROLE_KEY},request);}

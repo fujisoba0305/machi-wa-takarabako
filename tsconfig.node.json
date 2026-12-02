@@ -12,6 +12,10 @@
   "include": [
     "vite.config.ts",
     "dev/**/*.ts",
+    "server/publicTreasureMap.ts",
+    "server/publicMapEndpoint.ts",
+    "server/treasureRelease.ts",
+    "api/public-treasure-map.ts",
     "api/overpass.ts",
     "api/walking-trial-access.ts",
     "api/treasure-post.ts",

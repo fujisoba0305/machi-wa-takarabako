@@ -25,7 +25,7 @@ return getTreasureCategoryMarker(category).icon;
 }
 
 export function hasValidTreasureCoordinates(treasure: Treasure) {
-return Number.isFinite(treasure.latitude) && Number.isFinite(treasure.longitude);
+return Number.isFinite(treasure.latitude) && Math.abs(treasure.latitude)<=90 && Number.isFinite(treasure.longitude) && Math.abs(treasure.longitude)<=180;
 }
 
 export function getNearbyTreasures(
