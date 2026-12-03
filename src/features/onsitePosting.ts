@@ -25,10 +25,10 @@ export function validatePostingValue(v:PostingValue){
 export function canonicalPostingValue(v:PostingValue):PostingValue{validatePostingValue(v);return {name:v.name.trim(),comment:v.comment,category:v.category,latitude:v.latitude,longitude:v.longitude,image_url:v.image_url,additional_image_url:v.additional_image_url??null};}
 
 /** Version identifies the exact publication notice and conditions shown to the poster. */
-export const MAP_PUBLICATION_CONSENT_VERSION='map-publication-v1' as const;
-export type MapPublicationConsent={accepted:true;version:typeof MAP_PUBLICATION_CONSENT_VERSION};
+export const MAP_PUBLICATION_CONSENT_VERSION='map-publication-ai-v2' as const;
+export type MapPublicationConsent={accepted:true;version:typeof MAP_PUBLICATION_CONSENT_VERSION|'map-publication-v1'};
 export function parseMapPublicationConsent(value:unknown):MapPublicationConsent|undefined{
  if(value===undefined)return undefined;
- if(!value||typeof value!=='object'||Object.keys(value).sort().join(',')!=='accepted,version'||(value as MapPublicationConsent).accepted!==true||(value as MapPublicationConsent).version!==MAP_PUBLICATION_CONSENT_VERSION)throw new PostingError('POST_INVALID','公開同意の内容を確認してください。');
- return {accepted:true,version:MAP_PUBLICATION_CONSENT_VERSION};
+ if(!value||typeof value!=='object'||Object.keys(value).sort().join(',')!=='accepted,version'||(value as MapPublicationConsent).accepted!==true||!['map-publication-v1',MAP_PUBLICATION_CONSENT_VERSION].includes((value as MapPublicationConsent).version))throw new PostingError('POST_INVALID','公開同意の内容を確認してください。');
+ return {accepted:true,version:(value as MapPublicationConsent).version};
 }
