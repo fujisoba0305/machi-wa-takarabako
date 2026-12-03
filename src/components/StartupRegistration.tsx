@@ -15,6 +15,7 @@ export function StartupRegistration({ onStart, onRegistrationNeeded, onIdentity 
   const [profileDiagnostic,setProfileDiagnostic]=useState('');
   const [restoreDiagnostic, setRestoreDiagnostic] = useState('');
   const [authFailed, setAuthFailed] = useState(false);
+  const [loginFailed, setLoginFailed] = useState(false);
   const [restoreIssue, setRestoreIssue] = useState(false), [resuming, setResuming] = useState(false), [savedDraft, setSavedDraft] = useState(false);
   const [name, setName] = useState(''), [user, setUser] = useState<User | null>(null);
   const [checking, setChecking] = useState(true), [busy, setBusy] = useState(false), [message, setMessage] = useState('');
@@ -107,9 +108,10 @@ export function StartupRegistration({ onStart, onRegistrationNeeded, onIdentity 
     return () => { alive = false; clearTimeout(timer); operation.current++; gpsController.current?.abort(); unsubscribe(); };
   }, [attempt]);
   async function login() {
-    if (busy) return; setBusy(true); setMessage('');
+    if (busy) return; setBusy(true); setLoginFailed(false); setMessage('');
     try { sessionStorage.setItem(ONBOARDING_RETURN, '1'); await loginWithGoogle(); }
-    catch (error) { try { sessionStorage.removeItem(ONBOARDING_RETURN); } catch {} setMessage(error instanceof Error ? error.message : 'ログインを開始できません。'); setBusy(false); }
+    catch (error) { setLoginFailed(true); try { sessionStorage.removeItem(ONBOARDING_RETURN); } catch {} setMessage(error instanceof Error ? error.message : 'ログインを開始できません。'); setBusy(false); }
+    finally { setBusy(false); }
   }
   async function submit(event: FormEvent) {
     event.preventDefault(); if (checking || !user || saving.current || !validAdventurerName(name)) return;
@@ -145,6 +147,7 @@ export function StartupRegistration({ onStart, onRegistrationNeeded, onIdentity 
       <button type="submit" className="start-location-button" disabled={checking || busy || !validAdventurerName(name)}><AppIcon name="compass" />{busy ? '現在地を確認しています…' : '現在地を取得して始める'}</button>
     </form>}
     {message && <p role="alert">{message}</p>}
+    {(loginFailed || restoreIssue) && !busy && <button type="button" onClick={() => window.location.reload()}>保存データを消さず再読み込み</button>}
     <AccountPersistenceDiagnostic />
     {restoreDiagnostic && !resuming && <details><summary>ログイン復元の診断（個人情報なし）</summary><pre>{restoreDiagnostic}</pre></details>}
     {gpsDiagnostic && <details className="startup-gps-diagnostic" open><summary>現在地取得の診断（座標なし）</summary><pre>{gpsDiagnostic}</pre><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(gpsDiagnostic);setCopyMessage('座標や氏名を含まない診断をコピーしました。');}catch{setCopyMessage('下の欄を長押ししてコピーしてください。');}}}>診断結果をコピー（座標なし）</button><textarea aria-label="現在地取得診断の手動コピー" readOnly value={gpsDiagnostic}/><p role="status">{copyMessage}</p></details>}

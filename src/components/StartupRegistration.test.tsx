@@ -39,3 +39,14 @@ it('keeps auth errors retryable without displaying new registration',async()=>{a
 
 it('removes only the OAuth account landing flag after restoring a registered name',async()=>{window.history.replaceState(null,'','/?account=1&keep=value');saveAdventurerProfile(localStorage,'a',{name:'fujisoba',started:true});auth.session.mockResolvedValue({data:{session:session()},error:null});await render();expect(start).toHaveBeenCalledWith('fujisoba');expect(window.location.search).toBe('?keep=value');window.history.replaceState(null,'','/');});
 it('shows only coordinate-free and identity-free session restoration diagnosis',async()=>{auth.session.mockResolvedValue({data:{session:null},error:null});localStorage.setItem('machiAccountAuth.v1','private-token-value');await render();const diagnostic=box.querySelector('details pre')?.textContent;expect(diagnostic).toContain('認証保存データ：あり');expect(diagnostic).toContain('有効なセッションなし');expect(diagnostic).not.toContain('private-token-value');});
+
+it('re-enables login when navigation returns without leaving the home-screen app',async()=>{
+ await render();const button=Array.from(box.querySelectorAll('button')).find(b=>b.textContent?.includes('Googleでログインして始める'))!;
+ await act(async()=>Simulate.click(button));expect(button.disabled).toBe(false);expect(start).not.toHaveBeenCalled();expect(gps).not.toHaveBeenCalled();
+});
+it('shows an actionable error and allows retry without clearing adventure records',async()=>{
+ localStorage.setItem('machiTakarabakoExp','320');auth.login.mockRejectedValue(Error('認証に時間がかかっています。再読み込みしてください。'));
+ await render();const button=Array.from(box.querySelectorAll('button')).find(b=>b.textContent?.includes('Googleでログインして始める'))!;
+ await act(async()=>Simulate.click(button));expect(button.disabled).toBe(false);expect(box.textContent).toContain('時間がかかっています');expect(box.textContent).toContain('保存データを消さず再読み込み');
+ expect(localStorage.getItem('machiTakarabakoExp')).toBe('320');expect(gps).not.toHaveBeenCalled();
+});

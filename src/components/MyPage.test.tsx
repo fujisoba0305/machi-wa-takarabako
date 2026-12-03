@@ -55,3 +55,17 @@ it('does not show a previous account or guest name when the next account has no 
 
 it('waits for the OAuth persistence check before exposing the signed-in profile',async()=>{let complete!:()=>void;auth.init.mockImplementation(()=>new Promise<void>(r=>{complete=r;}));saveAdventurerProfile(localStorage,'a',{name:'fixture-name',started:true});await render();await act(async()=>auth.change?.('SIGNED_IN',{user:{id:'a',user_metadata:{}}}));expect(container.querySelector('h2')?.textContent).toBe('確認中…');auth.session.mockResolvedValue({data:{session:{user:{id:'a',user_metadata:{}}}},error:null});await act(async()=>complete());expect(container.querySelector('h2')?.textContent).toBe('fixture-name');});
 it('does not treat INITIAL_SESSION null as the final result before a saved session loads',async()=>{let complete!:(v:any)=>void;auth.session.mockImplementation(()=>new Promise(r=>{complete=r;}));saveAdventurerProfile(localStorage,'a',{name:'fixture-name',started:true});await render();await act(async()=>auth.change?.('INITIAL_SESSION',null));await act(async()=>complete({data:{session:{user:{id:'a',user_metadata:{}}}},error:null}));expect(container.querySelector('h2')?.textContent).toBe('fixture-name');});
+
+it('limits combined callback and session restoration to fifteen seconds and offers safe reload',async()=>{
+ vi.useFakeTimers();localStorage.setItem('machiTakarabakoExp','320');
+ auth.init.mockImplementation(()=>new Promise(resolve=>setTimeout(resolve,10000)));
+ auth.session.mockImplementation(()=>new Promise(()=>{}));
+ try {
+  await act(async()=>root.render(<MyPage onBack={()=>{}} adventureInProgress={false} onNameChange={()=>{}}/>));
+  await act(async()=>vi.advanceTimersByTimeAsync(14999));expect(container.textContent).toContain('ログイン状態を確認中');
+  await act(async()=>vi.advanceTimersByTimeAsync(1));expect(container.textContent).not.toContain('ログイン状態を確認中');
+  expect(container.textContent).toContain('保存データを消さず再読み込み');
+  expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  expect(localStorage.getItem('machiTakarabakoExp')).toBe('320');
+ } finally {vi.useRealTimers();}
+});

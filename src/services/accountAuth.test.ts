@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const mock = vi.hoisted(() => ({ create: vi.fn(), exchange: vi.fn(), login: vi.fn(), logout: vi.fn() }));
+const mock = vi.hoisted(() => ({ create: vi.fn(), exchange: vi.fn(), login: vi.fn(), logout: vi.fn(), navigate: vi.fn() }));
+vi.mock('./authRecovery', async (original) => ({...await original<typeof import('./authRecovery')>(), navigateToOAuth: mock.navigate}));
 vi.mock('@supabase/supabase-js', () => ({ createClient: mock.create }));
 beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks(); localStorage.clear(); window.history.replaceState(null, '', '/');
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co'); vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public-test');
-  mock.exchange.mockImplementation(async()=>{const session={access_token:'fixture-access',refresh_token:'fixture-refresh',user:{id:'fixture-account'}};localStorage.setItem('machiAccountAuth.v1',JSON.stringify(session));return{data:{session},error:null};}); mock.login.mockResolvedValue({ error: null }); mock.logout.mockResolvedValue({ error: null });
+  mock.exchange.mockImplementation(async()=>{const session={access_token:'fixture-access',refresh_token:'fixture-refresh',user:{id:'fixture-account'}};localStorage.setItem('machiAccountAuth.v1',JSON.stringify(session));return{data:{session},error:null};}); mock.login.mockResolvedValue({ data:{url:'https://example.supabase.co/auth/v1/authorize?provider=google'}, error: null }); mock.logout.mockResolvedValue({ error: null });
   mock.create.mockReturnValue({ auth: { exchangeCodeForSession: mock.exchange, signInWithOAuth: mock.login, signOut: mock.logout } });
 });
 describe('isolated account auth', () => {
@@ -37,7 +38,7 @@ describe('isolated account auth', () => {
     const auth = await import('./accountAuth');
     await expect(auth.initializeAccount()).rejects.toThrow('ログインを始めたブラウザ');
     await auth.loginWithGoogle();
-    expect(mock.login).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: location.origin+'/?account=1&auth_callback=1', queryParams: { prompt: 'select_account' } } });
+    expect(mock.login).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: location.origin+'/?account=1&auth_callback=1', queryParams: { prompt: 'select_account' }, skipBrowserRedirect:true } });
   });
   it('reports OAuth start failure and logs out only locally without clearing guest keys', async () => {
     const auth = await import('./accountAuth'); localStorage.setItem('machiTakarabakoActiveAdventure','preserved');
@@ -60,3 +61,33 @@ describe('isolated account auth', () => {
 it('refuses successful OAuth responses that have no persistent session without modifying names or EXP',async()=>{window.history.replaceState(null,'','/?account=1&auth_callback=1&code=fixture');localStorage.setItem('machiAdventurerProfiles.v1','preserved');localStorage.setItem('machiTakarabakoExp','100');mock.exchange.mockResolvedValue({data:{session:{access_token:'fixture-access',refresh_token:'fixture-refresh',user:{id:'fixture-account'}}},error:null});const auth=await import('./accountAuth');await expect(auth.initializeAccount()).rejects.toThrow('保存を確認できません');expect(localStorage.getItem('machiAdventurerProfiles.v1')).toBe('preserved');expect(localStorage.getItem('machiTakarabakoExp')).toBe('100');});
 
 it('allows session restoration retry after a failed consumed callback without exchanging the code twice',async()=>{window.history.replaceState(null,'','/?account=1&auth_callback=1&code=fixture');mock.exchange.mockResolvedValue({data:{session:null},error:Error('fixture-failure')});const auth=await import('./accountAuth');await expect(auth.initializeAccount()).rejects.toThrow('ログインを確認できません');await expect(auth.initializeAccount()).resolves.toBeUndefined();expect(mock.exchange).toHaveBeenCalledOnce();expect(location.href).not.toContain('fixture');});
+
+it('releases a stalled OAuth attempt, prevents overlap and ignores its late redirect without clearing records',async()=>{
+  const auth=await import('./accountAuth'); vi.useFakeTimers();
+  localStorage.setItem('machiTakarabakoExp','320');
+  let resolve!: (v:any)=>void; mock.login.mockImplementation(()=>new Promise(r=>{resolve=r;}));
+  try {
+    const result=expect(auth.loginWithGoogle()).rejects.toThrow('時間がかかっています');
+    await vi.advanceTimersByTimeAsync(15000); await result;
+    await expect(auth.loginWithGoogle()).rejects.toThrow('前の認証処理');
+    expect(mock.login).toHaveBeenCalledOnce();
+    resolve({data:{url:'https://example.supabase.co/auth/v1/authorize?provider=google'},error:null});
+    await Promise.resolve(); expect(mock.navigate).not.toHaveBeenCalled();
+    expect(localStorage.getItem('machiTakarabakoExp')).toBe('320');
+    mock.login.mockResolvedValue({data:{url:'https://example.supabase.co/auth/v1/authorize?provider=google'},error:null});
+    await auth.loginWithGoogle();expect(mock.navigate).toHaveBeenCalledOnce();
+  } finally {vi.useRealTimers();}
+});
+it('rejects an unexpected OAuth destination without navigating',async()=>{
+  const auth=await import('./accountAuth');mock.login.mockResolvedValue({data:{url:'https://untrusted.example/auth/v1/authorize'},error:null});
+  await expect(auth.loginWithGoogle()).rejects.toThrow('移動先');expect(mock.navigate).not.toHaveBeenCalled();
+});
+
+it('keeps standalone OAuth in the initiating origin with PKCE and no popup',async()=>{
+ Object.defineProperty(navigator,'standalone',{configurable:true,value:true});
+ try {const auth=await import('./accountAuth');await auth.loginWithGoogle();
+ expect(mock.login.mock.calls[0][0].options.redirectTo).toBe(location.origin+'/?account=1&auth_callback=1');
+ expect(mock.navigate).toHaveBeenCalledWith('https://example.supabase.co/auth/v1/authorize?provider=google');
+ expect(mock.create.mock.calls[0][2].auth.flowType).toBe('pkce');
+ } finally {Object.defineProperty(navigator,'standalone',{configurable:true,value:undefined});}
+});

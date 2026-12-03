@@ -1,3 +1,4 @@
+import { withAuthDeadline, navigateToOAuth } from './authRecovery';
 import { recordOAuthStorageContext } from './accountStorageContext';
 import { ACCOUNT_STORAGE_KEY, createAccountSessionStorage, recordAccountPersistence, assertPersistedAccountSession } from './accountSessionStorage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -43,17 +44,34 @@ export function initializeAccount() {
   void task.catch(() => { if (initialization === task) initialization = undefined; });
   return task;
 }
+let oauthPending = false;
 export async function loginWithGoogle() {
+  if (oauthPending) throw new Error('前の認証処理を確認中です。画面を再読み込みしてから再試行してください。');
   recordOAuthStorageContext('start');
   const client = getAccountClient();
   const redirectTo = new URL(window.location.pathname, window.location.origin);
   redirectTo.search = '?account=1&auth_callback=1';
   // Allow a new attempt after a cancelled/expired callback without touching guest storage.
   initialization = undefined;
-  const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: {
-    redirectTo: redirectTo.href, queryParams: { prompt: 'select_account' },
-  } });
-  if (error) throw new Error('Googleログインを開始できませんでした。通信状態やログイン設定を確認して、もう一度お試しください。');
+  oauthPending = true;
+  let active = true;
+  try {
+    // The SDK must not navigate after this attempt has timed out or been abandoned.
+    const request = client.auth.signInWithOAuth({ provider: 'google', options: {
+      redirectTo: redirectTo.href, queryParams: { prompt: 'select_account' }, skipBrowserRedirect: true,
+    } });
+    const settle = () => { oauthPending = false; };
+    void request.then(settle, settle);
+    const { data, error } = await withAuthDeadline(request);
+    if (error || !data?.url) throw new Error('Googleログインを開始できませんでした。通信状態やログイン設定を確認して、もう一度お試しください。');
+    const destination = new URL(data.url);
+    const expected = new URL(import.meta.env.VITE_SUPABASE_URL);
+    if (destination.origin !== expected.origin || destination.pathname !== '/auth/v1/authorize' || destination.protocol !== 'https:') {
+      throw new Error('認証の移動先を確認できませんでした。再試行してください。');
+    }
+    if (active) navigateToOAuth(destination.href);
+  } finally { active = false; }
+
 }
 export async function logoutAccount() {
   recordAccountPersistence('logout-requested');
