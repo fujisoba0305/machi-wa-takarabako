@@ -1,7 +1,9 @@
+import {ownerPublicationEndpoint} from '../server/ownerMapPublication.js';
 import type {VercelRequest,VercelResponse} from '@vercel/node';
-// Read-only: ownership comes from the private committed posting receipt, not photos or a caller UID.
+// Ownership comes from private committed posting receipts, never photos or a caller UID.
 export default async function handler(req:VercelRequest,res:VercelResponse){
  res.setHeader('Cache-Control','private, no-store');res.setHeader('Vary','Authorization');
+ if(req.query?.action==='publication'){const result=await ownerPublicationEndpoint(req.method??'',req.query,req.body,String(req.headers.authorization||''),process.env);return res.status(result.status).json(result.body);}
  const fail=(status:number)=>res.status(status).json({message:status===401?'Googleログインを確認してください。':'投稿を読み込めませんでした。再試行してください。'});
  if(req.method!=='GET')return fail(405);
  const cursor=req.query?.before;
