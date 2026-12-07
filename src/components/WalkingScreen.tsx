@@ -44,10 +44,13 @@ export function WalkingScreen({ adventure, busy, registering, message, onDiscove
       <small>見つけたら、写真とひとことで残してみよう。</small>
     </section>
     <div className="walking-actions">
+      <div className="walking-navigation-action">
+        <button type="button" className="walking-navigate" disabled={busy || registering || confirming} onClick={onNavigate}><IconText text={adventure.navigationOpenedAt ? '🧭 ナビを再開する' : '🧭 ナビを開始する'} /></button>
+        <p className="walking-navigation-hint">Googleマップで徒歩ルートを表示</p>
+      </div>
       <button type="button" className="walking-discover" disabled={busy || registering || confirming} onClick={onDiscover}>
         <IconText text={registering ? '📍 今いる場所を確認中…' : '💎 宝物を見つけた！'} />
       </button>
-      <button type="button" className="walking-navigate" disabled={busy || registering || confirming} onClick={onNavigate}><IconText text="🧭 ナビを再開する" /></button>
       <button type="button" className="walking-arrive" disabled={busy || registering || confirming || adventure.rewardClaimed} onClick={onArrive}>
         <IconText text={busy ? '📍 現在地を確認中…' : '📍 到着した！'} />
       </button>

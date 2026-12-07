@@ -4900,6 +4900,7 @@ max-height: 210px;
 .walking-mission p { font-size: 15px; font-weight: 750; line-height: 1.75; margin: 0 0 8px; }
 .walking-mission small { display: block; font-size: 11px; line-height: 1.7; color: #56674e; }
 .walking-actions { display: grid; gap: 11px; }
+.walking-navigation-hint { margin: 7px 0 2px; text-align: center; font-size: 13px; color: inherit; }
 .walking-actions button { width: 100%; min-height: 56px; border-radius: 17px; border: 1px solid #ffffffb3; font-size: 16px; font-weight: 800; cursor: pointer; padding: 15px 10px; box-shadow: 0 4px 0 #22402533, inset 0 1px 0 #ffffff73; touch-action: manipulation; }
 .walking-discover { background: linear-gradient(180deg, #168cec, #0874d2); color: #fff; text-shadow: 0 1px 2px #074976; }
 .walking-navigate { background: linear-gradient(180deg, #ffbb53, #ff9f36); color: #512d0b; }

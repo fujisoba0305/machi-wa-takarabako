@@ -27,6 +27,8 @@ export type ActiveAdventure = {
   departure: PositionFix;
   startedAt: number;
   rewardClaimed: boolean;
+  /** App handoff to Google Maps, not proof that Google navigation started. */
+  navigationOpenedAt?: number;
   departureWalkingDistanceMeters?: number | null;
   completedAt?: number;
   arrival?: PositionFix;
@@ -52,6 +54,7 @@ export function loadActiveAdventure(storage: StorageLike): ActiveAdventure | nul
       (a.target.kind === 'normal' ? a.result.treasure !== null : a.result.spot !== null) ||
       (a.rewardClaimed && (!Number.isFinite(a.completedAt) || !validFix(a.arrival))) ||
       (a.result.distanceKm !== null && !Number.isFinite(a.result.distanceKm))) return null;
+    if(a.navigationOpenedAt !== undefined && (!Number.isFinite(a.navigationOpenedAt) || a.navigationOpenedAt<=0))return null;
     if(a.result.distanceKind !== undefined && a.result.distanceKind !== 'straight-line')return null;
     if(a.result.walkingTrial && (!Number.isFinite(a.result.walkingTrial.roadMeters) || a.result.walkingTrial.roadMeters<0 || a.result.walkingTrial.estimated!==true || typeof a.result.walkingTrial.origin!=='string' || typeof a.result.walkingTrial.quality!=='string'))return null;
     const place = a.target.kind === 'treasure' ? a.result.treasure : a.result.spot;
@@ -121,6 +124,18 @@ export class AdventureSession {
     try { this.storage.setItem(ACTIVE_ADVENTURE_KEY, JSON.stringify(a)); }
     catch { throw new Error('冒険を保存できませんでした。ブラウザの保存設定を確認して、もう一度試してください。'); }
     this.current = a;
+  }
+  openNavigation(expectedId: string, open: (adventure: ActiveAdventure) => void) {
+    const saved = loadActiveAdventure(this.storage);
+    if (this.busy || !this.current || this.current.id !== expectedId || !saved || saved.id !== expectedId || saved.rewardClaimed)
+      throw new Error('お散歩の状態が変わりました。画面を再読み込みしてください。');
+    // Save before same-tab departure so Safari/PWA can restore it after returning.
+    this.persist({ ...saved, navigationOpenedAt: saved.navigationOpenedAt ?? Date.now() });
+    try { open(this.current!); }
+    catch {
+      this.persist(saved);
+      throw new Error('Googleマップを開けませんでした。もう一度ナビボタンからお試しください。');
+    }
   }
   async start(target: AdventureTarget, result: AdventureResult, measureRoute?: (departure: PositionFix, target: AdventureTarget) => Promise<number | null>, beforePersist?: (departure: PositionFix) => Promise<void>): Promise<ActiveAdventure | null> {
     if (this.busy) return null;

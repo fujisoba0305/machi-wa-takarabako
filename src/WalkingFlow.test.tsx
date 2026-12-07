@@ -125,10 +125,10 @@ describe('walking and treasure registration screens', () => {
     expect(container.textContent).toContain('宝物を登録しました'); expect(saved()).toEqual(original);
     await click('冒険の続きに戻る'); expect(container.textContent).toContain('ウォーキング中！');
     expect(container.textContent).toContain('森の公園'); expect(saved()).toEqual(original);
-    await click('ナビを再開する'); await click('ナビを再開する');
+    await click('ナビを開始する'); await click('ナビを再開する');
     expect(navigateAdventureMap).toHaveBeenCalledTimes(2);
     expect(navigateAdventureMap).toHaveBeenLastCalledWith(original.departure, original.target);
-    expect(saved()).toEqual(original); expect(localStorage.getItem('machiTakarabakoExp')).toBe('0');
+    expect(saved()).toEqual({...original,navigationOpenedAt:expect.any(Number)}); expect(localStorage.getItem('machiTakarabakoExp')).toBe('0');
   });
   it('returns from cancellation and from home without resetting the adventure', async () => {
     const original = await seed(); await mount(); await click('宝物を見つけた！'); await click('冒険の続きに戻る');
@@ -355,3 +355,4 @@ describe('early walking termination', () => {
     await click('終了する'); expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBeNull();
   });
 });
+  it.each([false,true])('first navigation, resume, failed launch and reload preserve walk data (treasure=%s)',async treasure=>{const original=await seed(treasure);await mount();expect(container.querySelector('.walking-actions button')?.textContent).toContain('ナビを開始する');expect(container.textContent).toContain('Googleマップで徒歩ルートを表示');vi.mocked(navigateAdventureMap).mockImplementationOnce(()=>{throw Error('launch blocked');});await click('ナビを開始する');expect(saved()).toEqual(original);expect(container.textContent).toContain('Googleマップを開けませんでした');await click('ナビを開始する');const opened=saved();expect(opened).toEqual({...original,navigationOpenedAt:expect.any(Number)});expect(container.textContent).toContain('ナビを再開する');await click('ホーム');await click('冒険の続きに戻る');expect(saved()).toEqual(opened);await reload();expect(container.textContent).toContain('ナビを再開する');expect(saved()).toEqual(opened);await click('お散歩を終了');await click('終了する');await reload();expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBeNull();expect(container.querySelector('.walking-screen')).toBeNull();});

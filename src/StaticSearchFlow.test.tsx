@@ -63,6 +63,8 @@ async function startAndArrive() {
   const a = JSON.parse(localStorage.getItem('machiTakarabakoActiveAdventure')!);
   expect(a.departureWalkingDistanceMeters).toBeNull();
   expect(navigateAdventureMap).toHaveBeenCalledWith(a.departure, a.target);
+  expect(a.navigationOpenedAt).toBeGreaterThan(0);
+  expect(container.textContent).toContain('ナビを再開する');
   latitude = a.target.latitude; longitude = a.target.longitude;
   await click('到着した！');
   return a;

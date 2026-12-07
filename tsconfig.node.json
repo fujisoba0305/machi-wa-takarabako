@@ -5,8 +5,8 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "allowSyntheticDefaultImports": true,
-    "outDir": "./node_modules/.cache/machi-config",
-    "tsBuildInfoFile": "./node_modules/.cache/machi-config/build.tsbuildinfo",
+    "outDir": "./.verification-cache/config",
+    "tsBuildInfoFile": "./.verification-cache/config/build.tsbuildinfo",
     "target": "ES2020"
   },
   "include": [
@@ -16,6 +16,8 @@
     "server/publicMapEndpoint.ts",
     "server/treasureRelease.ts",
     "server/ownerMapPublication.ts",
+    "server/spotPosting.ts",
+    "src/features/spotPosting.ts",
     "src/features/ownerMapPublication.ts",
     "src/features/publicSpot.ts",
     "api/public-treasure-map.ts",
