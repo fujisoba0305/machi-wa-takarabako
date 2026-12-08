@@ -773,6 +773,7 @@ setTreasureImagePreview(file ? URL.createObjectURL(file) : null);
 async function handleTreasureRegistration(event: FormEvent<HTMLFormElement>) {
 event.preventDefault();
 if(!spotCapabilityReady){setTreasureSaveError('投稿先の設定を確認中です。確認できるまで保存しません。');return;}
+if(releaseFeatures.loading||releaseFeatures.failed){setTreasureSaveError('投稿の設定を確認できるまで保存しません。入力を残したまま設定を再確認してください。');return;}
 
 if (
 treasureSaveInFlightRef.current ||
@@ -2574,6 +2575,8 @@ onClick={closeTreasureRegistration}
 </div>
 ) : (
 <form className="treasure-register-form" onSubmit={handleTreasureRegistration}>
+{releaseFeatures.loading&&<p role="status">投稿の設定を確認しています。カテゴリーを保持したままお待ちください。</p>}
+{releaseFeatures.failed&&<div role="alert"><p>投稿の設定を確認できませんでした。入力はそのまま残っています。</p><button type="button" onClick={()=>{setTreasureSaveError('');releaseFeatures.retry();}}>投稿設定を再確認する</button></div>}
 <p>{postingMode==='adventure'?'GPS到着済みの目的地への投稿':'日常の発見：最初に確認した地点への投稿'}。保存直前にGPSを再確認します。投稿だけではEXP・育成の発見数は増えません。</p>
 <p role="status">{treasureLocation ? '前回確認したGPS精度：約'+Math.ceil(treasureLocation.accuracy)+'m（保存時に再確認）' : '現在地の再確認が必要です。'}</p>
 <button type="button" disabled={isTreasureSaving||isTreasureLocationLoading} onClick={()=>void refreshPostingLocation()}>{isTreasureLocationLoading?'現在地を確認中…':'投稿用の現在地だけ再取得する'}</button>
@@ -2636,7 +2639,7 @@ rows={3}
 />
 </label>
 
-<PostingCategoryPicker allowChildren={releaseFeatures.categoryHierarchy} value={treasureCategory} onChange={value=>setTreasureCategory(value as TreasureCategory | '')}/>
+<PostingCategoryPicker allowChildren={releaseFeatures.categoryHierarchyForDisplay} value={treasureCategory} onChange={value=>setTreasureCategory(value as TreasureCategory | '')}/>
 
 </fieldset>
 {treasureSaveError && (
@@ -2658,7 +2661,7 @@ disabled={isTreasureSaving}
 className="gacha-button treasure-register-primary"
 type="submit"
 disabled={
-isTreasureSaving || isTreasureLocationLoading ||
+isTreasureSaving || isTreasureLocationLoading || releaseFeatures.loading || releaseFeatures.failed ||
 (!treasureLocation&&!postingUncertain) ||
 !treasureName.trim() ||
 !treasureCategory
