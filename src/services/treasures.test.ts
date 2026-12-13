@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach,beforeEach, describe, expect, it, vi } from 'vitest';
+afterEach(()=>vi.unstubAllEnvs());
 
 const select = vi.fn();
 const from = vi.fn(() => ({ select }));
@@ -16,6 +17,8 @@ select.mockReset();
 from.mockClear();
 rpc.mockReset();
 });
+it('adds only sanitized public links while preserving the complete gacha candidate list',async()=>{vi.stubEnv('VITE_RELATED_URL_ENABLED','on');select.mockResolvedValue({data:[{id:1},{id:2},{id:3}],error:null});rpc.mockResolvedValue({data:[{id:1,url:'https://example.com/'},{id:2,url:'javascript:hi'}],error:null});const rows=await getTreasures();expect(rows.map(t=>t.id)).toEqual([1,2,3]);expect(rows.map(t=>t.related_url)).toEqual(['https://example.com/',null,null]);expect(rpc).toHaveBeenCalledWith('public_related_links',{p_ids:[1,2,3]});});
+it('does not remove or weight gacha candidates when URL lookup fails',async()=>{vi.stubEnv('VITE_RELATED_URL_ENABLED','on');select.mockResolvedValue({data:[{id:1},{id:2}],error:null});rpc.mockResolvedValue({data:null,error:{code:'offline'}});expect((await getTreasures()).map(t=>t.id)).toEqual([1,2]);});
 
 it('gets the display fields and preserves image URLs and nulls', async () => {
 const rows = [

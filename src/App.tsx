@@ -1,3 +1,5 @@
+import {RelatedSiteLink} from './components/RelatedSiteLink';
+import {normalizeRelatedUrl,RELATED_URL_MAX_LENGTH} from './features/relatedUrl';
 import {useCallback} from 'react';
 import {SpotSelector} from './components/SpotSelector';
 import {nearbyPostingSpots,spotPostingEnabled} from './services/spotPosting';
@@ -302,6 +304,7 @@ longitude: number;
 type TreasureCategory = string;
 
 type TreasureRegistration = {
+relatedUrl?:string;
 name: string;
 comment: string;
 category: TreasureCategory;
@@ -434,6 +437,7 @@ next: TreasureRank;
 const [treasureName, setTreasureName] = useState('');
 const [mapConsent,setMapConsent]=useState<MapPublicationConsent|undefined>();
 const [treasureComment, setTreasureComment] = useState('');
+const [treasureRelatedUrl,setTreasureRelatedUrl]=useState('');
 const [treasureCategory, setTreasureCategory] =
 useState<TreasureCategory | ''>('');
 const [treasureImage, setTreasureImage] = useState<File | null>(null);
@@ -694,7 +698,7 @@ return false;
 
 function resetTreasureRegistration() {
 setSpotSelection({kind:'new'});setSpotPhotoLimit(2);spotOrigin.current=null;postingSequence.current++;postingDraftActive.current=false;postingAttempt.current=null;postingTarget.current=null;setPostingUncertain(false);
-setTreasureName('');setMapConsent(undefined);
+setTreasureName('');setTreasureRelatedUrl('');setMapConsent(undefined);
 setTreasureComment('');
 setTreasureCategory('');
 setTreasureImage(null);
@@ -716,7 +720,8 @@ async function openTreasureRegistration(mode:PostingMode='daily') {
   const pending=readPendingPosting(uid);
   if(pending){
    const row=pending.value;resetTreasureRegistration();postingDraftActive.current=true;postingUid.current=uid;postingTarget.current={latitude:row.latitude,longitude:row.longitude};
-   const value:TreasureRegistration={name:row.name,comment:row.comment,category:row.category as TreasureCategory,latitude:row.latitude,longitude:row.longitude,image:null,additionalImage:null};
+   setTreasureRelatedUrl(pending.relatedUrl??'');
+   const value:TreasureRegistration={relatedUrl:pending.relatedUrl,name:row.name,comment:row.comment,category:row.category as TreasureCategory,latitude:row.latitude,longitude:row.longitude,image:null,additionalImage:null};
    postingAttempt.current={requestId:pending.requestId,value,row,mapConsent:pending.mapConsent,spotSelection:pending.spotSelection,images:[]};setMapConsent(pending.mapConsent);setSpotSelection(pending.spotSelection??{kind:'new'});setPostingMode(pending.mode);setTreasureName(row.name);setTreasureComment(row.comment);setTreasureCategory(row.category as TreasureCategory);setTreasureImagePreview(row.image_url);setAdditionalTreasurePreview(row.additional_image_url??null);setPostingUncertain(true);setTreasureLocation(null);setIsTreasureLocationLoading(false);setScreen('treasure-register');return;
   }
   const adventure=adventureSession.current;
@@ -784,7 +789,9 @@ treasureSaveInFlightRef.current ||
 return;
 }
 
+let relatedUrl:string|null;try{relatedUrl=normalizeRelatedUrl(treasureRelatedUrl);}catch(e){setTreasureSaveError(e instanceof Error?e.message:'URLを確認してください。');return;}
 const registration: TreasureRegistration = postingAttempt.current?.value ?? {
+...(relatedUrl?{relatedUrl}:{}),
 name: treasureName.trim(),
 comment: treasureComment.trim(),
 category: treasureCategory,
@@ -820,7 +827,7 @@ for(const [index,file] of [registration.image,registration.additionalImage].entr
 }
 fix=await requestCurrentCoordinates(undefined,postingUid.current);validatePostingFix(fix,postingTarget.current!);if(saveSequence!==postingSequence.current)throw new PostingError('POST_CANCELLED','画面またはアカウントが変わったため投稿を停止しました。入力は残っています。');setTreasureLocation(fix);
 saveStage='db_insert';
-await createTreasure(attempt.row??{name:registration.name,comment:registration.comment,category:registration.category,latitude:registration.latitude,longitude:registration.longitude,image_url:uploadedImages[0]?.publicUrl??null,...(registration.additionalImage?{additional_image_url:uploadedImages[1].publicUrl}:{})},{uid:postingUid.current,mode:postingMode,requestId:attempt.requestId,fix,...(attempt.mapConsent?{mapConsent:attempt.mapConsent}:{}),...(attempt.spotSelection?{spotSelection:attempt.spotSelection}:{})});
+await createTreasure(attempt.row??{name:registration.name,comment:registration.comment,category:registration.category,latitude:registration.latitude,longitude:registration.longitude,image_url:uploadedImages[0]?.publicUrl??null,...(registration.additionalImage?{additional_image_url:uploadedImages[1].publicUrl}:{})},{...(registration.relatedUrl?{relatedUrl:registration.relatedUrl}:{}),uid:postingUid.current,mode:postingMode,requestId:attempt.requestId,fix,...(attempt.mapConsent?{mapConsent:attempt.mapConsent}:{}),...(attempt.spotSelection?{spotSelection:attempt.spotSelection}:{})});
 postingAttempt.current=null;postingDraftActive.current=false;setPostingUncertain(false);
 if(saveSequence!==postingSequence.current)return;
 setRegisteredTreasure(registration);
@@ -2026,10 +2033,9 @@ spot: nearbySpot, treasure: selectedGachaTreasure, choices, distanceKm: spotDist
 if (!adventure || operation !== adventureOperationRef.current) return;
 rememberCurrentFix(adventure.departure);
 setAdventureMessage(adventure.rewardClaimed ? 'この冒険は完了しています。' : '冒険を開始しました！ 現地に着いたら「到着した！」を押してください。');
-// Same-tab navigation avoids popup blocking after asynchronous GPS acquisition.
+// Open Maps only from the next explicit navigation tap, never after awaiting GPS.
 setScreen(adventure.rewardClaimed ? 'result' : 'walking');
-if (adventure.rewardClaimed) navigateAdventureMap(adventure.departure, adventure.target);
-else adventureSession.openNavigation(adventure.id, a => navigateAdventureMap(a.departure, a.target));
+
 } catch (error) {
 if (operation === adventureOperationRef.current)
 {setAdventureMessage(error instanceof Error ? error.message : '冒険を開始できませんでした。もう一度試してください。');if(error instanceof Error&&'report'in error&&typeof error.report==='string')setTrialReport(error.report);}
@@ -2037,11 +2043,11 @@ if (operation === adventureOperationRef.current)
 }
 function resumeAdventureNavigation() {
 const adventure = adventureSession.current;
-if (!isWalkingAdventure(adventure) || isAdventureBusy) return;
+if (!isWalkingAdventure(adventure) || isAdventureBusy) return false;
 try {
-adventureSession.openNavigation(adventure.id, a => navigateAdventureMap(a.departure, a.target));
-setAdventureMessage('Googleマップで徒歩ルートを開きました。戻ってもお散歩は続けられます。');
-} catch (error) { setAdventureMessage(error instanceof Error ? error.message : 'Googleマップを開けませんでした。もう一度お試しください。'); }
+adventureSession.openNavigation(adventure.id, () => {});
+setAdventureMessage('Googleマップで徒歩ルートを開きました。戻ってもお散歩は続けられます。');return true;
+} catch (error) { setAdventureMessage(error instanceof Error ? error.message : 'Googleマップを開けませんでした。もう一度お試しください。');return false; }
 }
 function endWalkingAdventure(): string | undefined {
   const adventure = adventureSession.current;
@@ -2639,6 +2645,7 @@ rows={3}
 />
 </label>
 
+{import.meta.env.VITE_RELATED_URL_ENABLED==='on'&&<label className="treasure-form-field"><span>関連URL（任意）</span><input type="url" placeholder="https://..." maxLength={RELATED_URL_MAX_LENGTH} value={treasureRelatedUrl} onChange={e=>setTreasureRelatedUrl(e.target.value)}/><small>公開中の投稿ではURLも他の利用者に表示されます。お店の公式サイトや紹介ページなどを1件登録できます。</small></label>}
 <PostingCategoryPicker allowChildren={releaseFeatures.categoryHierarchyForDisplay} value={treasureCategory} onChange={value=>setTreasureCategory(value as TreasureCategory | '')}/>
 
 </fieldset>
@@ -3029,6 +3036,7 @@ setScreen('condition');
 ? selectedGachaTreasure.comment || 'コメントはありません。'
 : destination.description}
 </p>
+{selectedGachaTreasure&&<RelatedSiteLink url={selectedGachaTreasure.related_url}/>}
 <button className="normal-result-inline-map" type="button" disabled={isAdventureBusy} onClick={startNormalAdventure}>
 <IconText text={isAdventureBusy ? '📍 現在地を確認中…' : '📍 ここへ行く'} />
 </button>

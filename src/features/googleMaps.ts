@@ -8,6 +8,7 @@ origin: MapCoordinates,
 destination: MapCoordinates,
 waypoint?: MapCoordinates
 ) {
+for(const point of [origin,destination,...(waypoint?[waypoint]:[])])if(!Number.isFinite(point.latitude)||Math.abs(point.latitude)>90||!Number.isFinite(point.longitude)||Math.abs(point.longitude)>180)throw Error('目的地の位置を確認できません。');
 const params = new URLSearchParams({
 api: '1',
 origin: `${origin.latitude},${origin.longitude}`,

@@ -1,3 +1,5 @@
+import {buildGoogleMapsDirectionsUrl} from '../features/googleMaps';
+import {RelatedSiteLink} from './RelatedSiteLink';
 import { IconText } from './AppIcon';
 import { useEffect, useRef, useState } from 'react';
 import type { ActiveAdventure } from '../features/activeAdventure';
@@ -9,7 +11,7 @@ type Props = {
   registering: boolean;
   message: string;
   onDiscover: () => void;
-  onNavigate: () => void;
+  onNavigate: () => boolean | void;
   onArrive: () => void;
   onEnd: () => string | undefined;
 };
@@ -18,6 +20,8 @@ export function WalkingScreen({ adventure, busy, registering, message, onDiscove
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [endError, setEndError] = useState('');
+  const [browserHelp,setBrowserHelp]=useState(false);
+  const navigationUrl=buildGoogleMapsDirectionsUrl(adventure.departure,adventure.target);
   const endButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
@@ -43,10 +47,10 @@ export function WalkingScreen({ adventure, busy, registering, message, onDiscove
       <p>{WALKING_MISSION}</p>
       <small>見つけたら、写真とひとことで残してみよう。</small>
     </section>
-    <div className="walking-actions">
+    <RelatedSiteLink url={adventure.result.treasure?.related_url}/><div className="walking-actions">
       <div className="walking-navigation-action">
-        <button type="button" className="walking-navigate" disabled={busy || registering || confirming} onClick={onNavigate}><IconText text={adventure.navigationOpenedAt ? '🧭 ナビを再開する' : '🧭 ナビを開始する'} /></button>
-        <p className="walking-navigation-hint">Googleマップで徒歩ルートを表示</p>
+        <a className="walking-navigate" href={navigationUrl} target="_blank" rel="noopener noreferrer" aria-disabled={busy||registering||confirming} onClick={event=>{if(busy||registering||confirming||onNavigate()===false)event.preventDefault();}}><IconText text={adventure.navigationOpenedAt ? '🧭 ナビを再開する' : '🧭 ナビを開始する'} /></a>
+        <p className="walking-navigation-hint">Googleマップで徒歩ルートを表示</p><button type="button" onClick={()=>setBrowserHelp(v=>!v)}>地図アプリを開けない場合</button>{browserHelp&&<div><p>下のURLをコピーし、Safariのアドレス欄に貼り付けるとブラウザーで徒歩ルートを確認できます。App Storeへの移動は不要です。</p><label>徒歩ルートURL<input readOnly value={navigationUrl} onFocus={e=>e.target.select()}/></label></div>}
       </div>
       <button type="button" className="walking-discover" disabled={busy || registering || confirming} onClick={onDiscover}>
         <IconText text={registering ? '📍 今いる場所を確認中…' : '💎 宝物を見つけた！'} />

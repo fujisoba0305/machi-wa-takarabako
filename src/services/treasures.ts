@@ -1,9 +1,11 @@
+import {safeRelatedUrl} from '../features/relatedUrl';
 import {excludeOwnRegisteredTreasures} from './verifiedGrowth';
 import {saveOnsiteTreasure,type PostingContext} from './onsitePosting';
 import { getSupabaseClient } from './supabase';
 import { saveDiagnostic, TreasureSaveError } from '../features/treasureSaveDiagnostics';
 
 export type TreasureInsert = {
+related_url?:string|null;
 name: string;
 comment: string;
 category: string;
@@ -56,7 +58,11 @@ hint: error.hint,
 throw new Error('Treasure list fetch failed');
 }
 
-return excludeOwnRegisteredTreasures((data ?? []) as Treasure[]);
+const treasures=(data??[]) as Treasure[];
+if(import.meta.env.VITE_RELATED_URL_ENABLED==='on'&&treasures.length){
+ try{const links=new Map<number,string>();for(let offset=0;offset<treasures.length;offset+=500){const {data:rows,error:failure}=await supabase.rpc('public_related_links',{p_ids:treasures.slice(offset,offset+500).map(t=>t.id)});if(failure)throw Error();for(const row of rows??[])if(Number.isSafeInteger(row.id)&&safeRelatedUrl(row.url))links.set(row.id,safeRelatedUrl(row.url)!);}for(const t of treasures)t.related_url=links.get(t.id!)??null;}catch{/* URL lookup never changes legacy gacha candidates or probability. */}
+}
+return excludeOwnRegisteredTreasures(treasures);
 }
 
 export async function incrementTreasureDiscovery(treasureId: number) {

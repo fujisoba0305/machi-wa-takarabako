@@ -1,0 +1,3 @@
+// @vitest-environment jsdom
+import {act} from 'react';import {createRoot} from 'react-dom/client';import {it,expect} from 'vitest';import {RelatedSiteLink} from './RelatedSiteLink';
+it('shows a domain and a deliberate separate safe link, never navigates automatically',()=>{const div=document.createElement('div');const root=createRoot(div);act(()=>root.render(<RelatedSiteLink url="https://example.com/menu"/>));const a=div.querySelector('a')!;expect(a.textContent).toBe('関連サイトを見る');expect(a.target).toBe('_blank');expect(a.rel).toBe('noopener noreferrer');expect(div.textContent).toContain('example.com');act(()=>root.render(<RelatedSiteLink url="javascript:alert(1)"/>));expect(div.querySelector('a')).toBeNull();act(()=>root.unmount());});

@@ -1,3 +1,4 @@
+import {normalizeRelatedUrl} from '../src/features/relatedUrl.js';
 import {spotPostPayload,spotPostRead} from '../server/spotPosting.js';
 import {treasureCapabilitiesResponse,treasureReleaseCapabilities} from '../server/treasureRelease.js';
 import type {VercelRequest,VercelResponse} from '@vercel/node';
@@ -17,8 +18,9 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
  const authorization=/^Bearer ([A-Za-z0-9._-]+)$/.exec(String(req.headers.authorization||''));if(!authorization)return fail(401,'POST_AUTH');
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
  try{
-  const body=(typeof req.body==='string'?JSON.parse(req.body):req.body) as {action:string;requestId:string;mode:string;value:PostingValue;fix:PostingFix;token?:string;mapConsent?:unknown;spot?:unknown};
+  const body=(typeof req.body==='string'?JSON.parse(req.body):req.body) as {action:string;requestId:string;mode:string;value:PostingValue;fix:PostingFix;token?:string;mapConsent?:unknown;spot?:unknown;relatedUrl?:unknown};
   if(!body||JSON.stringify(body).length>16384||!['prepare','commit'].includes(body.action)||!['daily','adventure'].includes(body.mode)||!/^[-a-f0-9]{36}$/i.test(body.requestId))return fail(400,'POST_INVALID');
+  let relatedUrl:string|null;try{relatedUrl=normalizeRelatedUrl(body.relatedUrl);}catch{return fail(422,'POST_INVALID');}if(relatedUrl&&process.env.RELATED_URL_ENABLED!=='on')return fail(503,'POST_DISABLED');
   const consent=parseMapPublicationConsent(body.mapConsent);if(consent&&!treasureReleaseCapabilities(process.env).automaticPublication)return fail(503,'POST_DISABLED');
   if(body.spot!==undefined&&process.env.SPOT_PHOTO_POSTING_ENABLED!=='on')return fail(503,'POST_DISABLED');
   const value=canonicalPostingValue(body.value);const spot=body.spot===undefined?null:spotPostPayload(body.spot,value,body.mode,consent);if(value.category.includes('｜')&&!treasureReleaseCapabilities(process.env).categoryHierarchy)return fail(503,'POST_DISABLED');validatePostingFix(body.fix,value);
@@ -27,7 +29,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   const user=await auth.json();if(!user.id||user.is_anonymous||!Array.isArray(user.identities)||!user.identities.some((i:{provider?:string})=>i.provider==='google'))return fail(401,'POST_AUTH');
   const token=body.action==='prepare'?randomBytes(32).toString('hex'):body.token;
   if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))return fail(400,'POST_INVALID');
-  const response=await fetch(new URL('/rest/v1/rpc/'+(spot?'spot_post_save':'onsite_post_'+(consent?'map_':'')+body.action),url),{method:'POST',headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({p_uid:user.id,p_request:body.requestId,p_hash:spot?.hash??digest(JSON.stringify(value)+':'+body.mode+(consent?':'+JSON.stringify(consent):'')),p_token:digest(token),p_value:value,p_fix:body.fix,p_mode:body.mode,...(spot?{p_anchor:spot.anchor,p_consent_version:consent?.version??null,p_commit:body.action==='commit',...(spot.facility?{p_facility:spot.facility}:{})}:consent?{p_consent_version:consent.version}:{})}),signal:controller.signal});
+  const response=await fetch(new URL('/rest/v1/rpc/'+(relatedUrl?'onsite_post_with_link':spot?'spot_post_save':'onsite_post_'+(consent?'map_':'')+body.action),url),{method:'POST',headers:{apikey:secret,Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({p_uid:user.id,p_request:body.requestId,p_hash:relatedUrl?digest((spot?.hash??digest(JSON.stringify(value)+':'+body.mode+(consent?':'+JSON.stringify(consent):'')))+':related-url:'+relatedUrl):spot?.hash??digest(JSON.stringify(value)+':'+body.mode+(consent?':'+JSON.stringify(consent):'')),p_token:digest(token),p_value:value,p_fix:body.fix,p_mode:body.mode,...(relatedUrl?{p_url:relatedUrl,p_spot:!!spot,p_anchor:spot?.anchor??null,p_facility:spot?.facility??null,p_commit:body.action==='commit',p_consent_version:consent?.version??null}:{}),...(spot?{p_anchor:spot.anchor,p_consent_version:consent?.version??null,p_commit:body.action==='commit',...(spot.facility?{p_facility:spot.facility}:{})}:consent?{p_consent_version:consent.version}:{})}),signal:controller.signal});
   const result=await response.json();
   if(!response.ok){const code=response.status>=400&&response.status<500&&typeof result.message==='string'&&/^(POST_(EXPIRED|CONFLICT|INVALID)|SPOT_(PHOTO_LIMIT|NOT_PUBLIC|ALREADY_POSTED))$/.test(result.message)?result.message:'POST_NETWORK';if(code==='POST_INVALID'||code==='POST_EXPIRED')validatePostingFix(body.fix,value);return fail(code==='POST_NETWORK'?503:409,code);}
   if(result?.id)return res.status(200).json({id:result.id});

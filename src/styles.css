@@ -4901,7 +4901,11 @@ max-height: 210px;
 .walking-mission small { display: block; font-size: 11px; line-height: 1.7; color: #56674e; }
 .walking-actions { display: grid; gap: 11px; }
 .walking-navigation-hint { margin: 7px 0 2px; text-align: center; font-size: 13px; color: inherit; }
-.walking-actions button { width: 100%; min-height: 56px; border-radius: 17px; border: 1px solid #ffffffb3; font-size: 16px; font-weight: 800; cursor: pointer; padding: 15px 10px; box-shadow: 0 4px 0 #22402533, inset 0 1px 0 #ffffff73; touch-action: manipulation; }
+.walking-actions button, .walking-actions a.walking-navigate { width: 100%; min-height: 56px; border-radius: 17px; border: 1px solid #ffffffb3; font-size: 16px; font-weight: 800; cursor: pointer; padding: 15px 10px; box-shadow: 0 4px 0 #22402533, inset 0 1px 0 #ffffff73; touch-action: manipulation; }
+.walking-actions a.walking-navigate { display: flex; box-sizing: border-box; justify-content: center; align-items: center; text-decoration: none; }
+.walking-actions a[aria-disabled=true] { opacity: .7; cursor: wait; }
+.walking-actions a:focus-visible { outline: 3px solid #173f78; outline-offset: 4px; }
+.related-site-link { overflow-wrap: anywhere; }
 .walking-discover { background: linear-gradient(180deg, #168cec, #0874d2); color: #fff; text-shadow: 0 1px 2px #074976; }
 .walking-navigate { background: linear-gradient(180deg, #ffbb53, #ff9f36); color: #512d0b; }
 .walking-arrive { background: linear-gradient(180deg, #fffef9, #f6f3e9); color: #34503c; }

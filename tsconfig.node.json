@@ -10,6 +10,8 @@
     "target": "ES2020"
   },
   "include": [
+    "server/relatedLinks.ts",
+    "src/features/relatedUrl.ts",
     "vite.config.ts",
     "dev/**/*.ts",
     "server/publicTreasureMap.ts",

@@ -34,7 +34,7 @@ const geolocation = vi.fn((success: PositionCallback, fail: PositionErrorCallbac
 });
 function fix(): GeolocationPosition { return { coords: { latitude, longitude: 139, accuracy }, timestamp: Date.now() } as GeolocationPosition; }
 function button(text: string) {
-  const match = [...container.querySelectorAll('button')].find(b => b.textContent?.includes(text));
+  const match = [...container.querySelectorAll<HTMLElement & {disabled?:boolean}>('button,a.walking-navigate')].find(b => b.textContent?.includes(text));
   if (!match) throw Error('Missing button: ' + text);
   return match;
 }
@@ -126,8 +126,9 @@ describe('walking and treasure registration screens', () => {
     await click('冒険の続きに戻る'); expect(container.textContent).toContain('ウォーキング中！');
     expect(container.textContent).toContain('森の公園'); expect(saved()).toEqual(original);
     await click('ナビを開始する'); await click('ナビを再開する');
-    expect(navigateAdventureMap).toHaveBeenCalledTimes(2);
-    expect(navigateAdventureMap).toHaveBeenLastCalledWith(original.departure, original.target);
+    expect(navigateAdventureMap).not.toHaveBeenCalled();
+    const href=container.querySelector<HTMLAnchorElement>('a.walking-navigate')!.href;expect(new URL(href).searchParams.get('destination')).toBe(original.target.latitude+','+original.target.longitude);
+    expect(container.querySelector('a.walking-navigate')?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(saved()).toEqual({...original,navigationOpenedAt:expect.any(Number)}); expect(localStorage.getItem('machiTakarabakoExp')).toBe('0');
   });
   it('returns from cancellation and from home without resetting the adventure', async () => {
@@ -355,4 +356,4 @@ describe('early walking termination', () => {
     await click('終了する'); expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBeNull();
   });
 });
-  it.each([false,true])('first navigation, resume, failed launch and reload preserve walk data (treasure=%s)',async treasure=>{const original=await seed(treasure);await mount();expect(container.querySelector('.walking-actions button')?.textContent).toContain('ナビを開始する');expect(container.textContent).toContain('Googleマップで徒歩ルートを表示');vi.mocked(navigateAdventureMap).mockImplementationOnce(()=>{throw Error('launch blocked');});await click('ナビを開始する');expect(saved()).toEqual(original);expect(container.textContent).toContain('Googleマップを開けませんでした');await click('ナビを開始する');const opened=saved();expect(opened).toEqual({...original,navigationOpenedAt:expect.any(Number)});expect(container.textContent).toContain('ナビを再開する');await click('ホーム');await click('冒険の続きに戻る');expect(saved()).toEqual(opened);await reload();expect(container.textContent).toContain('ナビを再開する');expect(saved()).toEqual(opened);await click('お散歩を終了');await click('終了する');await reload();expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBeNull();expect(container.querySelector('.walking-screen')).toBeNull();});
+  it.each([false,true])('first navigation, resume, failed launch and reload preserve walk data (treasure=%s)',async treasure=>{const original=await seed(treasure);await mount();expect(container.querySelector('.walking-actions .walking-navigate')?.textContent).toContain('ナビを開始する');expect(container.textContent).toContain('Googleマップで徒歩ルートを表示');const originalSet=Storage.prototype.setItem;const blocked=vi.spyOn(Storage.prototype,'setItem').mockImplementation(function(this:Storage,k,v){if(k===ACTIVE_ADVENTURE_KEY)throw Error('blocked');return originalSet.call(this,k,v);});await click('ナビを開始する');expect(saved()).toEqual(original);blocked.mockRestore();await click('ナビを開始する');const opened=saved();expect(opened).toEqual({...original,navigationOpenedAt:expect.any(Number)});expect(container.textContent).toContain('ナビを再開する');await click('ホーム');await click('冒険の続きに戻る');expect(saved()).toEqual(opened);await reload();expect(container.textContent).toContain('ナビを再開する');expect(saved()).toEqual(opened);await click('お散歩を終了');await click('終了する');await reload();expect(localStorage.getItem(ACTIVE_ADVENTURE_KEY)).toBeNull();expect(container.querySelector('.walking-screen')).toBeNull();});

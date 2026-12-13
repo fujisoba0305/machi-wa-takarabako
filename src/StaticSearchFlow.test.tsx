@@ -25,7 +25,7 @@ let latitude=35.681236, longitude=139.767125;
 let root: Root; let container: HTMLDivElement;
 const spot = { type: 'node', id: 9, lat: 35.007, lon: 139, tags: { name: 'テストの公園' } };
 function button(label: string) {
-  const b = [...container.querySelectorAll('button')].find(b => b.textContent?.trim() === label || b.getAttribute('aria-label') === label);
+  const b = [...container.querySelectorAll<HTMLElement & {disabled?:boolean}>('button,a.walking-navigate')].find(b => b.textContent?.trim() === label || b.getAttribute('aria-label') === label);
   if (!b) throw Error('Missing button: ' + label);
   return b;
 }
@@ -60,9 +60,10 @@ async function revealStatic(mood = '公園・自然') {
 }
 async function startAndArrive() {
   await click('ここへ行く');
+  expect(container.textContent).toContain('ナビを開始する');expect(navigateAdventureMap).not.toHaveBeenCalled();await click('ナビを開始する');
   const a = JSON.parse(localStorage.getItem('machiTakarabakoActiveAdventure')!);
   expect(a.departureWalkingDistanceMeters).toBeNull();
-  expect(navigateAdventureMap).toHaveBeenCalledWith(a.departure, a.target);
+  expect(new URL(container.querySelector<HTMLAnchorElement>('a.walking-navigate')!.href).searchParams.get('destination')).toBe(a.target.latitude+','+a.target.longitude);
   expect(a.navigationOpenedAt).toBeGreaterThan(0);
   expect(container.textContent).toContain('ナビを再開する');
   latitude = a.target.latitude; longitude = a.target.longitude;
