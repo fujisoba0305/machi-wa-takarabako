@@ -29,6 +29,18 @@
     "api/my-treasures.ts",
     "src/features/onsitePosting.ts",
     "src/features/distance.ts",
-    "src/features/treasureCategories.ts"
+    "src/features/treasureCategories.ts",
+    "server/operatorCatalog.ts",
+    "src/features/operatorCatalog.ts",
+    "api/catalog-spots.ts",
+    "src/features/catalogPresentation.ts",
+    "src/features/sweetsClassification.ts",
+    "server/catalogMedia.ts",
+    "server/resultPhotoPosting.ts",
+    "server/ownerResultPhotos.ts",
+    "server/catalogMediaRepository.ts",
+    "src/features/resultPhotoPosting.ts",
+    "src/features/photoCompression.ts",
+    "src/features/photoHeader.ts"
   ]
 }

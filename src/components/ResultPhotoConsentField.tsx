@@ -1,0 +1,3 @@
+export const RESULT_PHOTO_CONSENT_VERSION='catalog-result-photo-v1';
+/** Separate future opt-in, not a reinterpretation of map/AI consent. No production saving is wired. */
+export function ResultPhotoConsentField({accepted,onChange,disabled=false}:{accepted:boolean;onChange(accepted:boolean):void;disabled?:boolean}){return <section aria-label="ガチャ代表画像への利用同意"><p>この写真を、同じ店舗と確認できたスポットのガチャ結果・店舗情報の代表画像として、ほかの利用者に表示できます。マップ公開・AI送信への同意とは別です。</p><label><input type="checkbox" checked={accepted} disabled={disabled} onChange={e=>onChange(e.target.checked)}/>自分に利用を許可する権利があることを確認し、この写真の代表画像への利用に同意します（任意）</label><p>同意しなくても投稿・マップ公開はできます。同意の取り消し、公開取り下げ、審査による非表示は代表画像にも反映します。保存済みの元写真や公開写真URL自体を削除する操作ではありません。</p></section>;}

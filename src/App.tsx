@@ -1,3 +1,8 @@
+import {arrivedCatalogTarget,arrivedPostingCategory,RESULT_PHOTO_VERSION,type CatalogPostingTarget,type ResultPhotoConsent} from './features/resultPhotoPosting';
+import {catalogPostInfo} from './services/resultPhotos';
+import {ResultPhotoConsentField} from './components/ResultPhotoConsentField';
+import {CatalogSearchRefinements} from './components/CatalogSearchRefinements';
+import {OperatorCatalogAttribution} from './components/OperatorCatalogAttribution';
 import {RelatedSiteLink} from './components/RelatedSiteLink';
 import {normalizeRelatedUrl,RELATED_URL_MAX_LENGTH} from './features/relatedUrl';
 import {useCallback} from 'react';
@@ -435,6 +440,8 @@ previous: TreasureRank;
 next: TreasureRank;
 } | null>(null);
 const [treasureName, setTreasureName] = useState('');
+const [catalogTarget,setCatalogTarget]=useState<CatalogPostingTarget|undefined>();const [resultPhotoConsent,setResultPhotoConsent]=useState(false);const [catalogPostReady,setCatalogPostReady]=useState(false);
+useEffect(()=>{if(screen!=='treasure-register'||!catalogTarget)return;let alive=true;setCatalogPostReady(false);catalogPostInfo(postingUid.current,catalogTarget.catalogId).then(v=>{if(!alive)return;if(!v.canPost)throw Error('このアカウントはこの店舗に投稿済みです。');setSpotPhotoLimit(v.maxPhotos);setTreasureName(v.name.slice(0,60));postingTarget.current={latitude:v.latitude,longitude:v.longitude};setCatalogPostReady(true);}).catch(e=>{if(alive)setTreasureSaveError(e instanceof Error?e.message:'店舗の投稿条件を確認できません。');});return()=>{alive=false;};},[screen,catalogTarget?.catalogId]);
 const [mapConsent,setMapConsent]=useState<MapPublicationConsent|undefined>();
 const [treasureComment, setTreasureComment] = useState('');
 const [treasureRelatedUrl,setTreasureRelatedUrl]=useState('');
@@ -458,7 +465,7 @@ const postingDraftActive=useRef(false);
 const postingTarget=useRef<Coordinates|null>(null);const spotOrigin=useRef<Coordinates|null>(null);
 const loadPostingSpots=useCallback((signal:AbortSignal)=>{const p=spotOrigin.current??postingTarget.current;if(!p)return Promise.resolve([]);return nearbyPostingSpots(postingUid.current,p.latitude,p.longitude,signal);},[]);
 const postingSequence=useRef(0);
-const postingAttempt=useRef<{requestId:string;value:TreasureRegistration;row?:Treasure;mapConsent?:MapPublicationConsent;spotSelection?:SpotSelection;images:Awaited<ReturnType<typeof uploadTreasureImage>>[]}|null>(null);
+const postingAttempt=useRef<{requestId:string;value:TreasureRegistration;row?:Treasure;mapConsent?:MapPublicationConsent;catalogTarget?:CatalogPostingTarget;resultPhotoConsent?:ResultPhotoConsent;spotSelection?:SpotSelection;images:Awaited<ReturnType<typeof uploadTreasureImage>>[]}|null>(null);
 const [postingUncertain,setPostingUncertain]=useState(false);
 const [isTreasureLocationLoading, setIsTreasureLocationLoading] = useState(false);
 const [treasureLocationError, setTreasureLocationError] = useState('');
@@ -698,7 +705,7 @@ return false;
 
 function resetTreasureRegistration() {
 setSpotSelection({kind:'new'});setSpotPhotoLimit(2);spotOrigin.current=null;postingSequence.current++;postingDraftActive.current=false;postingAttempt.current=null;postingTarget.current=null;setPostingUncertain(false);
-setTreasureName('');setTreasureRelatedUrl('');setMapConsent(undefined);
+setTreasureName('');setTreasureRelatedUrl('');setMapConsent(undefined);setCatalogTarget(undefined);setResultPhotoConsent(false);setCatalogPostReady(false);
 setTreasureComment('');
 setTreasureCategory('');
 setTreasureImage(null);
@@ -722,7 +729,7 @@ async function openTreasureRegistration(mode:PostingMode='daily') {
    const row=pending.value;resetTreasureRegistration();postingDraftActive.current=true;postingUid.current=uid;postingTarget.current={latitude:row.latitude,longitude:row.longitude};
    setTreasureRelatedUrl(pending.relatedUrl??'');
    const value:TreasureRegistration={relatedUrl:pending.relatedUrl,name:row.name,comment:row.comment,category:row.category as TreasureCategory,latitude:row.latitude,longitude:row.longitude,image:null,additionalImage:null};
-   postingAttempt.current={requestId:pending.requestId,value,row,mapConsent:pending.mapConsent,spotSelection:pending.spotSelection,images:[]};setMapConsent(pending.mapConsent);setSpotSelection(pending.spotSelection??{kind:'new'});setPostingMode(pending.mode);setTreasureName(row.name);setTreasureComment(row.comment);setTreasureCategory(row.category as TreasureCategory);setTreasureImagePreview(row.image_url);setAdditionalTreasurePreview(row.additional_image_url??null);setPostingUncertain(true);setTreasureLocation(null);setIsTreasureLocationLoading(false);setScreen('treasure-register');return;
+   postingAttempt.current={requestId:pending.requestId,value,row,mapConsent:pending.mapConsent,spotSelection:pending.spotSelection,catalogTarget:pending.catalogTarget,resultPhotoConsent:pending.resultPhotoConsent,images:[]};setCatalogTarget(pending.catalogTarget);setResultPhotoConsent(!!pending.resultPhotoConsent);setMapConsent(pending.mapConsent);setSpotSelection(pending.spotSelection??{kind:'new'});setPostingMode(pending.mode);setTreasureName(row.name);setTreasureComment(row.comment);setTreasureCategory(row.category as TreasureCategory);setTreasureImagePreview(row.image_url);setAdditionalTreasurePreview(row.additional_image_url??null);setPostingUncertain(true);setTreasureLocation(null);setIsTreasureLocationLoading(false);setScreen('treasure-register');return;
   }
   const adventure=adventureSession.current;
   if(mode==='adventure'&&(!adventure?.rewardClaimed||!adventure.arrival||adventure.result.discovererUid!==uid))throw new PostingError('POST_ARRIVAL','このアカウントで目的地へのGPS到着確認を完了してから投稿してください。');
@@ -731,6 +738,7 @@ async function openTreasureRegistration(mode:PostingMode='daily') {
   validatePostingFix(coordinates,target);
   if(generation!==locationGate.current||sequence!==postingSequence.current||await postingAccount()!==uid)return;
   resetTreasureRegistration();postingDraftActive.current=true;postingUid.current=uid;postingTarget.current={latitude:target.latitude,longitude:target.longitude};
+  if(mode==='adventure'){if(import.meta.env.VITE_OPERATOR_CATALOG_MEDIA_ENABLED==='on')setCatalogTarget(arrivedCatalogTarget(adventure));const category=arrivedPostingCategory(adventure);if(category)setTreasureCategory(category);}
   setPostingMode(mode);setTreasureLocation(coordinates);rememberCurrentFix(coordinates);setIsTreasureLocationLoading(false);setScreen('treasure-register');
  }catch(error){if(generation===locationGate.current&&sequence===postingSequence.current)setTreasureLocationError(error instanceof Error?error.message:'現在地を確認できません。再取得してください。');}
  finally{if(sequence===postingSequence.current)setIsTreasureLocationLoading(false);}
@@ -808,7 +816,7 @@ setTreasureSaveError('');
 
 if(spotPostingOn&&!postingUncertain){try{validateSpotPhotos(spotSelection,Number(!!registration.image)+Number(!!registration.additionalImage));if(spotPhotoLimit===1&&registration.additionalImage)throw new PostingError('SPOT_PHOTO_LIMIT','追加写真を外し、ベストショット1枚で投稿してください。');}catch(e){setTreasureSaveError(e instanceof Error?e.message:'写真を確認してください。');treasureSaveInFlightRef.current=false;setIsTreasureSaving(false);return;}}
 let saveStage: TreasureSaveStage = 'image_prepare';
-const attempt:{requestId:string;value:TreasureRegistration;row?:Treasure;mapConsent?:MapPublicationConsent;spotSelection?:SpotSelection;images:Awaited<ReturnType<typeof uploadTreasureImage>>[]}=postingAttempt.current??{requestId:crypto.randomUUID(),value:registration,mapConsent,...(spotPostingOn?{spotSelection}:{}),images:[]};
+const attempt:{requestId:string;value:TreasureRegistration;row?:Treasure;mapConsent?:MapPublicationConsent;catalogTarget?:CatalogPostingTarget;resultPhotoConsent?:ResultPhotoConsent;spotSelection?:SpotSelection;images:Awaited<ReturnType<typeof uploadTreasureImage>>[]}=postingAttempt.current??{requestId:crypto.randomUUID(),value:registration,mapConsent,...(catalogTarget?{catalogTarget}:{}),...(catalogTarget&&resultPhotoConsent?{resultPhotoConsent:{accepted:true,version:RESULT_PHOTO_VERSION} as ResultPhotoConsent}:{}),...(spotPostingOn?{spotSelection}:{}),images:[]};
 postingAttempt.current=attempt;
 const uploadedImages=attempt.images;
 try {
@@ -827,7 +835,7 @@ for(const [index,file] of [registration.image,registration.additionalImage].entr
 }
 fix=await requestCurrentCoordinates(undefined,postingUid.current);validatePostingFix(fix,postingTarget.current!);if(saveSequence!==postingSequence.current)throw new PostingError('POST_CANCELLED','画面またはアカウントが変わったため投稿を停止しました。入力は残っています。');setTreasureLocation(fix);
 saveStage='db_insert';
-await createTreasure(attempt.row??{name:registration.name,comment:registration.comment,category:registration.category,latitude:registration.latitude,longitude:registration.longitude,image_url:uploadedImages[0]?.publicUrl??null,...(registration.additionalImage?{additional_image_url:uploadedImages[1].publicUrl}:{})},{...(registration.relatedUrl?{relatedUrl:registration.relatedUrl}:{}),uid:postingUid.current,mode:postingMode,requestId:attempt.requestId,fix,...(attempt.mapConsent?{mapConsent:attempt.mapConsent}:{}),...(attempt.spotSelection?{spotSelection:attempt.spotSelection}:{})});
+await createTreasure(attempt.row??{name:registration.name,comment:registration.comment,category:registration.category,latitude:registration.latitude,longitude:registration.longitude,image_url:uploadedImages[0]?.publicUrl??null,...(registration.additionalImage?{additional_image_url:uploadedImages[1].publicUrl}:{})},{...(attempt.catalogTarget?{catalogTarget:attempt.catalogTarget}:{}),...(attempt.resultPhotoConsent?{resultPhotoConsent:attempt.resultPhotoConsent}:{}),...(registration.relatedUrl?{relatedUrl:registration.relatedUrl}:{}),uid:postingUid.current,mode:postingMode,requestId:attempt.requestId,fix,...(attempt.mapConsent?{mapConsent:attempt.mapConsent}:{}),...(attempt.spotSelection?{spotSelection:attempt.spotSelection}:{})});
 postingAttempt.current=null;postingDraftActive.current=false;setPostingUncertain(false);
 if(saveSequence!==postingSequence.current)return;
 setRegisteredTreasure(registration);
@@ -2334,7 +2342,7 @@ else setScreen(adventureSession.current ? adventureRestoreScreen(adventureSessio
 <ArrivalScreen
 adventure={adventureSession.current}
 rank={displayedTreasureRank?.label}
-onPost={() => void openTreasureRegistration('adventure')}
+onPost={() => void openTreasureRegistration('adventure')} posting={isTreasureLocationLoading}
 onHome={() => { setScreen('home'); window.scrollTo(0, 0); }}
 onNext={() => { setSearchExpandLevel(0); setCourseStep(1); setScreen('condition'); window.scrollTo(0, 0); }}
 onRate={() => { arrivalRatingRequestedRef.current = true; setScreen('result'); }}
@@ -2589,11 +2597,12 @@ onClick={closeTreasureRegistration}
 {postingUncertain&&<p role="alert">保存結果が不明です。内容を固定しています。「同じ投稿の保存を再確認する」で重複せず再確認できます。写真は削除していません。</p>}
 <fieldset disabled={isTreasureSaving||postingUncertain} style={{border:0,padding:0,margin:0,minWidth:0}}>
 {(releaseFeatures.automaticPublication||mapConsent)&&<MapPublicationConsentField value={mapConsent} onChange={setMapConsent} disabled={!releaseFeatures.automaticPublication}/>}
+{catalogTarget&&<><p>ガチャで到着した店舗への写真投稿です。施設IDをサーバーで確認して保存します。</p>{!catalogPostReady&&<p role="status">店舗の投稿条件を確認中です。</p>}<ResultPhotoConsentField accepted={resultPhotoConsent} onChange={setResultPhotoConsent} disabled={!catalogPostReady||isTreasureSaving||postingUncertain}/></>}
 <div className="treasure-location-card">
 <span aria-hidden="true"><IconText text="📍" /></span>
 <div>
 <strong>固定した投稿地点</strong>
-{spotPostingOn ? <p>{spotSelection.kind==='new'?'現在地を新しい宝物として登録します。':'選んだ場所へ写真と発見メモを追加します。'}</p> : postingTarget.current ? (
+{catalogTarget?<p>ガチャで選んだ店舗に追加します。写真は最大{spotPhotoLimit}枚です。</p>:spotPostingOn ? <p>{spotSelection.kind==='new'?'現在地を新しい宝物として登録します。':'選んだ場所へ写真と発見メモを追加します。'}</p> : postingTarget.current ? (
 <p>
 緯度 {postingTarget.current.latitude.toFixed(6)}<br />
 経度 {postingTarget.current.longitude.toFixed(6)}
@@ -2616,7 +2625,7 @@ disabled={isTreasureSaving}
 <small>{spotPostingOn&&spotPhotoLimit===1?'この場所への追加投稿は1枚です。':'写真は最大2枚です。'}送信前に自動圧縮します。30KB前後を目安に、画質が必要な写真は容量を増やします。</small>
 </label>
 
-{spotPostingOn&&<SpotSelector load={loadPostingSpots} value={spotSelection} disabled={isTreasureSaving||postingUncertain} onChange={(selection,option)=>{if(!spotOrigin.current)spotOrigin.current=postingTarget.current;setSpotSelection(selection);setSpotPhotoLimit(option?.maxPhotos??2);if(option){postingTarget.current={latitude:option.latitude,longitude:option.longitude};setTreasureName(option.name);}else if(spotOrigin.current)postingTarget.current={...spotOrigin.current};}}/>}
+{spotPostingOn&&!catalogTarget&&<SpotSelector load={loadPostingSpots} value={spotSelection} disabled={isTreasureSaving||postingUncertain} onChange={(selection,option)=>{setCatalogTarget(undefined);setResultPhotoConsent(false);if(!spotOrigin.current)spotOrigin.current=postingTarget.current;setSpotSelection(selection);setSpotPhotoLimit(option?.maxPhotos??2);if(option){postingTarget.current={latitude:option.latitude,longitude:option.longitude};setTreasureName(option.name);}else if(spotOrigin.current)postingTarget.current={...spotOrigin.current};}}/>}
 {treasureImage && <button type="button" disabled={isTreasureSaving} onClick={() => {setTreasureImage(additionalTreasureImage);setTreasureImagePreview(additionalTreasureImage?URL.createObjectURL(additionalTreasureImage):null);setAdditionalTreasureImage(null);setAdditionalTreasurePreview(null);if(treasureImageInputRef.current)treasureImageInputRef.current.value='';if(additionalImageInputRef.current)additionalImageInputRef.current.value='';}}>写真を外す</button>}
 {(!spotPostingOn||spotPhotoLimit===2)&&<label className="treasure-form-field"><span>写真2：追加画像（任意）</span><input type="file" accept="image/*" ref={additionalImageInputRef} disabled={!treasureImage||isTreasureSaving||spotPostingOn&&spotPhotoLimit===1} onChange={event=>{const file=event.target.files?.[0]??null;setAdditionalTreasureImage(file);setAdditionalTreasurePreview(file?URL.createObjectURL(file):null);}}/></label>}
 {additionalTreasureImage&&<button type="button" disabled={isTreasureSaving} onClick={()=>{setAdditionalTreasureImage(null);setAdditionalTreasurePreview(null);if(additionalImageInputRef.current)additionalImageInputRef.current.value='';}}>追加写真を外す</button>}
@@ -2756,6 +2765,7 @@ type="button"
 ))}
 </div>
 
+<CatalogSearchRefinements enabled={import.meta.env.VITE_OPERATOR_CATALOG_ENABLED==='on'} mood={choices.mood} foodGenre={choices.foodGenre} budget={choices.budget} time={choices.time} onSelect={selectChoice}/>
 <div className="selected-condition-card">
 <p className="result-label"><IconText text=" 🪙 今日の冒険コイン " /></p>
 
@@ -3036,7 +3046,7 @@ setScreen('condition');
 ? selectedGachaTreasure.comment || 'コメントはありません。'
 : destination.description}
 </p>
-{selectedGachaTreasure&&<RelatedSiteLink url={selectedGachaTreasure.related_url}/>}
+<OperatorCatalogAttribution spot={nearbySpot}/>{selectedGachaTreasure&&<RelatedSiteLink url={selectedGachaTreasure.related_url}/>}
 <button className="normal-result-inline-map" type="button" disabled={isAdventureBusy} onClick={startNormalAdventure}>
 <IconText text={isAdventureBusy ? '📍 現在地を確認中…' : '📍 ここへ行く'} />
 </button>
@@ -3342,3 +3352,4 @@ onClick={() => openSearchConditions()}
 </main>
 );
 }
+

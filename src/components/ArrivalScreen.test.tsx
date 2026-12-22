@@ -25,3 +25,14 @@ it('shows only confirmed completion and never substitutes a straight-line distan
  expect(actions.onNext).not.toHaveBeenCalled();
  act(()=>root.unmount());
 });
+it('offers optional camera posting through the existing callback, with independent skip actions',()=>{
+ const container=document.createElement('div'),root=createRoot(container);const actions={onHome:vi.fn(),onNext:vi.fn(),onRate:vi.fn(),onPost:vi.fn()};
+ act(()=>root.render(<ArrivalScreen adventure={adventure} {...actions}/>));
+ const buttons=Array.from(container.querySelectorAll('button')),post=buttons.find(b=>b.textContent?.includes('宝物（写真）を投稿する'))!;
+ expect(post).toBeTruthy();expect(post.querySelector('.app-icon--camera')).toBeTruthy();expect(post.getAttribute('aria-describedby')).toBe('arrival-post-note');expect(container.textContent).toContain('写真投稿は任意');
+ act(()=>post.click());expect(actions.onPost).toHaveBeenCalledTimes(1);expect(actions.onHome).not.toHaveBeenCalled();
+ act(()=>buttons.find(b=>b.textContent?.includes('ホームに戻る'))!.click());expect(actions.onHome).toHaveBeenCalledTimes(1);
+ act(()=>root.render(<ArrivalScreen adventure={adventure} {...actions} posting/>));
+ const busy=container.querySelector<HTMLButtonElement>('.arrival-post')!;expect(busy.disabled).toBe(true);act(()=>busy.click());expect(actions.onPost).toHaveBeenCalledTimes(1);
+ expect(container.querySelector<HTMLButtonElement>('.arrival-home')?.disabled).toBe(false);act(()=>root.unmount());
+});

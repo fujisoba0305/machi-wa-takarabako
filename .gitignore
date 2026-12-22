@@ -1,4 +1,5 @@
 node_modules
+/.local/operator-catalog/
 dist
 .env
 .vercel

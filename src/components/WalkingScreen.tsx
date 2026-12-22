@@ -1,3 +1,4 @@
+import {OperatorCatalogAttribution} from './OperatorCatalogAttribution';
 import {buildGoogleMapsDirectionsUrl} from '../features/googleMaps';
 import {RelatedSiteLink} from './RelatedSiteLink';
 import { IconText } from './AppIcon';
@@ -47,7 +48,7 @@ export function WalkingScreen({ adventure, busy, registering, message, onDiscove
       <p>{WALKING_MISSION}</p>
       <small>見つけたら、写真とひとことで残してみよう。</small>
     </section>
-    <RelatedSiteLink url={adventure.result.treasure?.related_url}/><div className="walking-actions">
+    <OperatorCatalogAttribution spot={adventure.result.spot}/><RelatedSiteLink url={adventure.result.treasure?.related_url}/><div className="walking-actions">
       <div className="walking-navigation-action">
         <a className="walking-navigate" href={navigationUrl} target="_blank" rel="noopener noreferrer" aria-disabled={busy||registering||confirming} onClick={event=>{if(busy||registering||confirming||onNavigate()===false)event.preventDefault();}}><IconText text={adventure.navigationOpenedAt ? '🧭 ナビを再開する' : '🧭 ナビを開始する'} /></a>
         <p className="walking-navigation-hint">Googleマップで徒歩ルートを表示</p><button type="button" onClick={()=>setBrowserHelp(v=>!v)}>地図アプリを開けない場合</button>{browserHelp&&<div><p>下のURLをコピーし、Safariのアドレス欄に貼り付けるとブラウザーで徒歩ルートを確認できます。App Storeへの移動は不要です。</p><label>徒歩ルートURL<input readOnly value={navigationUrl} onFocus={e=>e.target.select()}/></label></div>}

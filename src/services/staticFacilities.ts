@@ -1,3 +1,4 @@
+import {loadOperatorCatalog,operatorCatalogEnabled,mergeCatalogFacilities} from './operatorCatalog';
 import kantoManifest from '../data/kantoFacilityManifest.json';
 import { kantoStaticEnabled, kantoLookupBounds, queryKantoFacilities, resetKantoFacilityCache } from './kantoFacilities';
 import exclusions from '../data/staticFacilityExclusions.json';
@@ -120,13 +121,13 @@ async function queryRegional(point:Point,radius:number,clauses:ReturnType<typeof
 }
 
 // null means out of scope: use the original provider. Errors NEVER trigger automatic fallback.
-export async function loadLocalStaticFacilities(point: Point, choices: Choices, radius: number, random = Math.random): Promise<Spot[] | null> {
+async function loadBaseStaticFacilities(point: Point, choices: Choices, radius: number, random = Math.random): Promise<Spot[] | null> {
   if (!needsLocalStaticLookup(point, choices)) return null;
   if (!Number.isFinite(radius) || radius < 0) throw new StaticFacilityError();
   return queryRegional(point, radius, resolveStaticCondition({ ...choices }, random).clauses);
 }
 export type DateSpotKind = 'cafe' | 'relax' | 'food' | 'view' | 'event' | 'park';
-export async function loadStaticDateSpots(point: Point, kind: DateSpotKind, radius: number): Promise<Spot[] | null> {
+async function loadBaseStaticDateSpots(point: Point, kind: DateSpotKind, radius: number): Promise<Spot[] | null> {
   if (!localStaticSearchEnabled() || !(kantoStaticEnabled()?kantoLookupBounds(point):manifest.boxes.some(([w,s,e,n]) => point.longitude >= w && point.longitude <= e && point.latitude >= s && point.latitude <= n))) return null;
   const clauses = kind === 'food'
     ? [['shop','bakery'],['shop','pastry'],['shop','confectionery'],['shop','chocolate'],['amenity','ice_cream']].map(([key,value]) => ({ type: 'node', predicates: [{ key, op: '=', value }] }))
@@ -150,3 +151,12 @@ async function queryStaticIndex(point: Point, radius: number, clauses: ReturnTyp
 }
 // Only clears this provider's memory. Never touches player/Auth/localStorage data.
 export function resetStaticFacilityCache() { resetKantoFacilityCache(); legacyBoundary=null; regionTask = null; datasetTask = null; loadingStage.coverage = 'idle'; loadingStage.dataset = 'idle'; }
+
+export async function loadLocalStaticFacilities(point:Point,choices:Choices&{budget?:string;time?:string},radius:number,random=Math.random):Promise<Spot[]|null>{
+ if(!operatorCatalogEnabled())return loadBaseStaticFacilities(point,choices,radius,random);
+ const [base,catalog]=await Promise.all([loadBaseStaticFacilities(point,choices,radius,random),loadOperatorCatalog({...point,...choices,radiusMeters:radius})]);return mergeCatalogFacilities(base,catalog);
+}
+// Date itineraries keep their existing provider. Catalog date routes are a later step.
+export async function loadStaticDateSpots(point:Point,kind:DateSpotKind,radius:number):Promise<Spot[]|null>{
+ return loadBaseStaticDateSpots(point,kind,radius);
+}
