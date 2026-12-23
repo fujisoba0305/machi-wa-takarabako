@@ -1,11 +1,12 @@
 import { kantoTransportDiagnostic } from './kantoFacilities';
 import { authorizeStandardSearch } from './walkingTrial';
+import {SearchAuthorizationFailure} from './searchAuthorization';
 import { loadLocalStaticFacilities, resolveStaticCondition, resetStaticFacilityCache } from './staticFacilities';
 import { calculateDistance } from '../features/distance';
 import { getEligibleRegisteredTreasures } from '../features/normalTreasureCandidates';
 import { selectApproximateSearchCandidate } from '../features/approximateCandidateWeighting';
 import type { Treasure } from './treasures';
-export type ApproximateFailureCode='CANDIDATE_EMPTY'|'DATA_LOAD_FAILED'|'DATA_TIMEOUT'|'CANCELLED'|'AUTH_REQUIRED'|'OUTSIDE_COVERAGE'|'TREASURE_LOAD_FAILED'|'UNEXPECTED';
+export type ApproximateFailureCode='CANDIDATE_EMPTY'|'DATA_LOAD_FAILED'|'DATA_TIMEOUT'|'CANCELLED'|'AUTH_REQUIRED'|'AUTH_TIMEOUT'|'AUTH_UNAVAILABLE'|'OUTSIDE_COVERAGE'|'TREASURE_LOAD_FAILED'|'UNEXPECTED';
 export class ApproximateSearchFailure extends Error { constructor(public readonly code:ApproximateFailureCode,message:string){super(message);this.name='ApproximateSearchFailure';} }
 function waitForStatic<T>(task:Promise<T>,signal:AbortSignal):Promise<T> {
  return new Promise((resolve,reject)=>{
@@ -46,5 +47,5 @@ export async function searchApproximate(point:{latitude:number;longitude:number}
  times.selection! += performance.now()-weightedStarted;
  if(!selected)throw new ApproximateSearchFailure('CANDIDATE_EMPTY','この直線距離・ジャンル条件に合う候補がありませんでした。条件は変更していません。');
  return {spot:selected.source==='overpass'?selected.candidate.spot:null,treasure:selected.source==='treasure'?selected.treasure:null,distanceKm:selected.source==='treasure'?selected.distanceKm:selected.candidate.distanceKm,report:[report(),'距離条件：'+choices.distance,'検索カテゴリ：'+condition.mood,'一般施設候補：'+general.length+'件','登録宝物候補：'+registered.length+'件','抽選元：'+(selected.source==='treasure'?'登録宝物':'OSM施設'),'実際の徒歩距離・所要時間はGoogleマップで確認してください。'].join('\n')};
- }catch(error){if(error instanceof Error)throw Object.assign(error,{report:report()+'\n停止コード：'+(error instanceof ApproximateSearchFailure?error.code:'UNEXPECTED')+(error instanceof Error&&'facilityDiagnostic'in error?'\n通信診断：'+String(error.facilityDiagnostic):'')});throw Object.assign(Error('検索を完了できませんでした。条件を保って再試行してください。'),{report:report()});}
+ }catch(error){const failure=error instanceof SearchAuthorizationFailure?new ApproximateSearchFailure(error.code,error.message):error;const authDiagnostic=error instanceof SearchAuthorizationFailure?'\n認証処理段階：'+({session:'保存セッション確認',verification:'サーバー通信',response:'認証応答の読込'}[error.stage])+(error.status?'\n認証HTTP状態：'+error.status:''):'';if(failure instanceof Error)throw Object.assign(failure,{report:report()+'\n停止コード：'+(failure instanceof ApproximateSearchFailure?failure.code:'UNEXPECTED')+authDiagnostic+(failure instanceof Error&&'facilityDiagnostic'in failure?'\n通信診断：'+String(failure.facilityDiagnostic):'')});throw Object.assign(Error('検索を完了できませんでした。条件を保って再試行してください。'),{report:report()});}
 }

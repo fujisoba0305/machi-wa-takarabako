@@ -1,6 +1,7 @@
 import { originFailureReport, originReasonLabel, trialStage } from '../features/walkingTrialDiagnostics';
 import staticManifest from '../data/staticFacilityManifest.json';
 import { getAccountClient } from './accountAuth';
+import { authorizeStandardSearchAccess } from './searchAuthorization';
 import { resolveStaticCondition, isInsideStaticRegion } from './staticFacilities';
 import { getEligibleRegisteredTreasures, selectNormalSearchCandidate } from '../features/normalTreasureCandidates';
 import type { Spot } from './overpass';
@@ -19,7 +20,7 @@ export async function authorizeWalkingTrial(signal?: AbortSignal, standard = fal
     const config=await response.json();const allowed=response.ok&&config.allowed===true&&(!standard||config.mode==='straight');if(!standard)permittedDistances=allowed&&Array.isArray(config.distances)&&config.distances.includes(3)?[1,3]:[1];return allowed;
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }
 }
-export function authorizeStandardSearch(signal?: AbortSignal) { return authorizeWalkingTrial(signal,true); }
+export function authorizeStandardSearch(signal?: AbortSignal) { return authorizeStandardSearchAccess(signal); }
 type Point = { latitude: number; longitude: number };
 type Choice = { distance: string; mood: string; foodGenre?: string; eventGenre?: string; shrineGenre?: string };
 type Candidate = { id: string; lat: number; lon: number; name: string; distanceMeters: number; evaluatedDistanceMeters?: number; approachEstimateMeters?: number|null; quality: string };
