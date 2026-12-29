@@ -25,7 +25,7 @@ describe('local approximate weighted draw', () => {
     expect(() => approximateCandidateProbabilities([1], 0)).toThrow('距離');
   });
   it('uses the existing exact 50% source boundary independently of distances and pool sizes', () => {
-    const general = [{ distanceKm: 1 }, { distanceKm: 1.4 }];
+    const general = [{ distanceKm: 1, spot:{tags:{'catalog:id':'a'}} }, { distanceKm: 1.4,spot:{tags:{'catalog:id':'b'}} }];
     const treasure = { source: 'treasure' as const, treasure: { id: 7 } as any, distanceKm: 1.4 };
     let values = [0.499999, 0.9]; expect(selectApproximateSearchCandidate(general, [treasure], 1, () => values.shift()!)?.source).toBe('treasure');
     values = [0.5, 0.9]; expect(selectApproximateSearchCandidate(general, [treasure], 1, () => values.shift()!)?.source).toBe('overpass');
@@ -41,7 +41,7 @@ describe('local approximate weighted draw', () => {
     expect(counts.every(n => n > 0)).toBe(true);
   });
   it('keeps the registered source near 50% over repeated draws', () => {
-    const random = seeded(987), general = [{ distanceKm: 0.5 }], registered = [{ source: 'treasure' as const, treasure: { id: 9 } as any, distanceKm: 1.4 }];
+    const random = seeded(987), general = [{ distanceKm: 0.5,spot:{tags:{'catalog:id':'a'}} }], registered = [{ source: 'treasure' as const, treasure: { id: 9 } as any, distanceKm: 1.4 }];
     let count = 0; for (let i = 0; i < 20000; i++) if (selectApproximateSearchCandidate(general, registered, 1, random)?.source === 'treasure') count++;
     expect(Math.abs(count / 20000 - 0.5)).toBeLessThan(0.015);
   });

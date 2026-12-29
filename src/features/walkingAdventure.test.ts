@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AdventureSession, type PositionFix } from './activeAdventure';
-import { adventureReturnScreen, adventureRestoreScreen, walkingDestination } from './walkingAdventure';
+import { adventureReturnScreen, adventureRestoreScreen, walkingDestination, usesStraightLineDistance } from './walkingAdventure';
 function storage() {
  const data = new Map<string, string>(); return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } };
 }
@@ -8,6 +8,26 @@ const target = { kind: 'normal' as const, id: 'node:1', latitude: 35, longitude:
 const result = { spot: { type: 'node', id: 1, lat: 35, lon: 139 }, treasure: null, choices: { mood: '自然' }, distanceKm: 0.8 };
 const fix: PositionFix = { latitude: 35, longitude: 139, accuracy: 10, timestamp: Date.now() };
 describe('walking adventure lifecycle', () => {
+ it('keeps unknown-distance results straight-line through departure and older saved restoration', async () => {
+   const saved = storage(), session = new AdventureSession(saved, async () => fix);
+   const unknown = { ...result, choices: { mood: 'グルメ', distance: '？km' }, distanceKm: 2.8 };
+   // Older saved records have no distanceKind. Recognize the explicit search condition.
+   await session.start(target, unknown);
+   const before = new Map<string, string>();
+   for (const key of ['machiTakarabakoActiveAdventure']) before.set(key, saved.getItem(key)!);
+   const restored = new AdventureSession(saved, async () => fix);
+   expect(walkingDestination(restored.current!).distanceLabel).toContain('直線距離：約2.8km');
+   expect(walkingDestination(restored.current!).distanceLabel).not.toContain('取得できません');
+   expect(saved.getItem('machiTakarabakoActiveAdventure')).toBe(before.get('machiTakarabakoActiveAdventure'));
+   expect(usesStraightLineDistance(false, '？km')).toBe(true);
+   expect(usesStraightLineDistance(true, '5km')).toBe(true);
+   expect(usesStraightLineDistance(false, '5km')).toBe(false);
+ });
+ it('continues to show a real measured route as walking distance', async () => {
+   const session = new AdventureSession(storage(), async () => fix);
+   const started = await session.start(target, {...result, choices:{mood:'グルメ',distance:'3km'}}, async () => 2800);
+   expect(walkingDestination(started!).distanceLabel).toBe('約2.8km');
+ });
  it('saves departure route once and restores without changing the start', async () => {
    const saved = storage(); const session = new AdventureSession(saved, async () => fix);
    let calls = 0;

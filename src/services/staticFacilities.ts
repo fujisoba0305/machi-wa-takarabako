@@ -1,3 +1,5 @@
+import {BATH_MOOD,matchesBathOsm} from '../features/bathing';
+import {matchesLegacyRefinements} from '../features/priorityGacha';
 import {loadOperatorCatalog,operatorCatalogEnabled,mergeCatalogFacilities} from './operatorCatalog';
 import kantoManifest from '../data/kantoFacilityManifest.json';
 import { kantoStaticEnabled, kantoLookupBounds, queryKantoFacilities, resetKantoFacilityCache } from './kantoFacilities';
@@ -9,7 +11,7 @@ import { calculateDistance } from '../features/distance';
 import type { Spot } from './overpass';
 
 type Point = { latitude: number; longitude: number };
-type Choices = { mood: string; distance: string; foodGenre?: string; eventGenre?: string; shrineGenre?: string };
+type Choices = { mood: string; distance: string; foodGenre?: string; eventGenre?: string; shrineGenre?: string; bathGenre?:string };
 type Row = Spot & { type: string; id: number; lat: number; lon: number; canonical: string; tags: Record<string, string> };
 type Region = { features: { geometry: { coordinates: number[][][][] } }[] };
 type Dataset = { version: string; records: Row[] };
@@ -83,6 +85,7 @@ async function index() {
 }
 const anyMoods = ['カフェ', '自然', 'グルメ', 'イベント', '写真', 'ストレス解消'];
 export function resolveStaticCondition(choices: Choices, random = Math.random) {
+ if(choices.mood===BATH_MOOD)return {mood:BATH_MOOD,clauses:[{type:'node',predicates:[{key:'amenity',op:'=',value:'public_bath'}]},{type:'node',predicates:[{key:'leisure',op:'=',value:'sauna'}]},{type:'node',predicates:[{key:'leisure',op:'=',value:'spa'}]}] as typeof definitions[number]['clauses']};
   const mood = choices.mood === 'おまかせ' ? anyMoods[Math.floor(random() * anyMoods.length)] : choices.mood;
   const foodGenre = mood === 'グルメ' && choices.mood !== 'おまかせ' ? choices.foodGenre?.replace('料理', '') || '' : '';
   const eventGenre = mood === 'イベント' ? choices.mood === 'おまかせ' ? 'おまかせ' : choices.eventGenre || 'おまかせ' : '';
@@ -124,7 +127,7 @@ async function queryRegional(point:Point,radius:number,clauses:ReturnType<typeof
 async function loadBaseStaticFacilities(point: Point, choices: Choices, radius: number, random = Math.random): Promise<Spot[] | null> {
   if (!needsLocalStaticLookup(point, choices)) return null;
   if (!Number.isFinite(radius) || radius < 0) throw new StaticFacilityError();
-  return queryRegional(point, radius, resolveStaticCondition({ ...choices }, random).clauses);
+  const rows=await queryRegional(point, radius, resolveStaticCondition({ ...choices }, random).clauses);return choices.mood===BATH_MOOD?rows?.filter(r=>matchesBathOsm(r.tags,choices.bathGenre))??null:rows;
 }
 export type DateSpotKind = 'cafe' | 'relax' | 'food' | 'view' | 'event' | 'park';
 async function loadBaseStaticDateSpots(point: Point, kind: DateSpotKind, radius: number): Promise<Spot[] | null> {
@@ -153,8 +156,8 @@ async function queryStaticIndex(point: Point, radius: number, clauses: ReturnTyp
 export function resetStaticFacilityCache() { resetKantoFacilityCache(); legacyBoundary=null; regionTask = null; datasetTask = null; loadingStage.coverage = 'idle'; loadingStage.dataset = 'idle'; }
 
 export async function loadLocalStaticFacilities(point:Point,choices:Choices&{budget?:string;time?:string},radius:number,random=Math.random):Promise<Spot[]|null>{
- if(!operatorCatalogEnabled())return loadBaseStaticFacilities(point,choices,radius,random);
- const [base,catalog]=await Promise.all([loadBaseStaticFacilities(point,choices,radius,random),loadOperatorCatalog({...point,...choices,radiusMeters:radius})]);return mergeCatalogFacilities(base,catalog);
+ if(!operatorCatalogEnabled())return (await loadBaseStaticFacilities(point,choices,radius,random))?.filter(s=>matchesLegacyRefinements(s.tags,choices))??null;
+ const [base,catalog]=await Promise.all([loadBaseStaticFacilities(point,choices,radius,random),loadOperatorCatalog({...point,...choices,radiusMeters:radius})]);return mergeCatalogFacilities(base?.filter(s=>matchesLegacyRefinements(s.tags,choices))??null,catalog);
 }
 // Date itineraries keep their existing provider. Catalog date routes are a later step.
 export async function loadStaticDateSpots(point:Point,kind:DateSpotKind,radius:number):Promise<Spot[]|null>{

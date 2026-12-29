@@ -1,3 +1,6 @@
+import { getNearbyBaths } from './services/overpass';
+import {BATH_MOOD,bathTypes} from './features/bathing';import {BathPhotoNotice} from './components/BathInfo';
+import {gachaDrawHistory} from './features/priorityGacha';
 import {arrivedCatalogTarget,arrivedPostingCategory,RESULT_PHOTO_VERSION,type CatalogPostingTarget,type ResultPhotoConsent} from './features/resultPhotoPosting';
 import {catalogPostInfo} from './services/resultPhotos';
 import {ResultPhotoConsentField} from './components/ResultPhotoConsentField';
@@ -66,7 +69,7 @@ import { buildGoogleMapsDirectionsUrl, navigateAdventureMap } from './features/g
 import { HomeExplore, DestinationPhoto } from './components/HomeExplore';
 import { ArrivalScreen } from './components/ArrivalScreen';
 import { WalkingScreen } from './components/WalkingScreen';
-import { adventureRestoreScreen, adventureReturnScreen, isWalkingAdventure } from './features/walkingAdventure';
+import { adventureRestoreScreen, adventureReturnScreen, isWalkingAdventure, usesStraightLineDistance } from './features/walkingAdventure';
 import { getDepartureWalkingDistance } from './services/departureWalkingDistance';
 import { AdventureCoinScreen } from './components/AdventureCoinScreen';
 import { GachaScreen } from './components/GachaScreen';
@@ -124,7 +127,8 @@ type ChoiceKey =
 | 'foodGenre'
 | 'dateGenre'
 | 'eventGenre'
-| 'shrineGenre';
+| 'shrineGenre'
+| 'bathGenre';
 
 type Spot = {
 type?: string;
@@ -186,6 +190,7 @@ key: 'shrineGenre',
 label: '神社・お寺ジャンル',
 options: ['おまかせ', '御朱印巡り', '歴史散策', 'パワースポット'],
 },
+{key:'bathGenre',label:'お風呂のタイプ',options:['おまかせ',...bathTypes]},
 ];
 
 function TownIllustration() {
@@ -240,6 +245,7 @@ const randomItem = <T,>(items: T[]): T =>
 items[Math.floor(Math.random() * items.length)];
 function getOptionIcon(option: string) {
 const icons: Record<string, string> = {
+[BATH_MOOD]:'♨️',
 カフェ: '☕',
 自然: '🌳',
 写真: '📷',
@@ -373,6 +379,7 @@ distance: '',
 mood: '',
 budget: '',
 time: '',
+bathGenre:'',
 foodGenre: '',
 dateGenre: '',
 eventGenre: '',
@@ -651,6 +658,7 @@ String(adventureCount)
 const canProceedToGacha =
 Boolean(choices.distance) &&
 Boolean(choices.mood) &&
+(choices.mood !== BATH_MOOD || Boolean(choices.bathGenre)) &&
 (choices.mood !== 'グルメ' || Boolean(choices.foodGenre)) &&
 (choices.mood !== 'デート' || Boolean(choices.dateGenre)) &&
 (choices.mood !== 'イベント' || Boolean(choices.eventGenre));
@@ -1024,6 +1032,8 @@ const staticSpots = await loadLocalStaticFacilities(
 );
 if (staticSpots !== null) return staticSpots;
 
+if (choices.mood === BATH_MOOD) return getNearbyBaths(latitude, longitude, radius, choices.bathGenre || 'おまかせ');
+
 if (choices.mood === 'カフェ') {
 return getNearbyCafes(latitude, longitude, radius);
 }
@@ -1227,6 +1237,7 @@ console.info('[date-search] stopped', { reason: 'pair-shortage', waypointCount: 
 function searchAcquiresOwnGps(){return matchesApproximateScope(choices);}
 
 async function findNearbySpot(normalSearchExpandLevel = searchExpandLevel) {
+if(currentLocation)gachaDrawHistory.setContext(currentLocation,choices);
 if (!searchAcquiresOwnGps() && (!currentLocation || !locationFetchedAt.current || Date.now() - locationFetchedAt.current > 30_000)) { setLocationMessage('検索前に新しい現在地を確認してください。以前の位置では検索しません。'); setIsSearching(false); setSearchFailed(false); setScreen('coin'); return; }
 if (!matchesApproximateScope(choices) && !resetNormalAdventure()) return;
 const searchId = `${Date.now().toString(36)}-${++normalSearchSequenceRef.current}`;
@@ -1299,11 +1310,9 @@ setSearchFailed(true);
 const spots = sources.overpass;
 const registeredTreasures = sources.treasures;
 
-if (sources.overpassError) {
-console.warn('[normal-search] Overpass source failed');
-}
-if (sources.treasuresError) {
-console.warn('[normal-search] Supabase treasure source failed');
+if (sources.overpassError || sources.treasuresError) {
+const failure: SearchFailure=sources.overpassError instanceof StaticFacilityError?'static':sources.overpassError?'overpass':'treasures';
+setSearchFailureReason(failure);setSearchFailureMessage(searchFailureMessages[failure]);setSearchFailed(true);return;
 }
 
 const validSpots = getNamedSpots(spots);
@@ -1317,7 +1326,7 @@ registeredTreasures,
 currentLocation,
 choices.mood,
 registeredDistanceRange,
-choices.foodGenre
+choices.foodGenre, choices
 );
 
 console.log('取得したspots数:', spots.length);
@@ -1337,7 +1346,7 @@ registeredEligibleCount: registeredCandidates.length,
 if (choices.distance === '？km') {
 const selectedCandidate = selectNormalSearchCandidate(
 namedSpots,
-registeredCandidates
+registeredCandidates, Math.random, gachaDrawHistory
 );
 
 if (!selectedCandidate) {
@@ -1490,7 +1499,7 @@ executed: secondBatchExecuted,
 
 const selectedCandidate = selectNormalSearchCandidate(
 eligibleCandidates,
-registeredCandidates
+registeredCandidates, Math.random, gachaDrawHistory
 );
 
 if (!selectedCandidate) {
@@ -2036,7 +2045,7 @@ setIsAdventureBusy(true);
 setAdventureMessage('出発地点を確認しています…GPS精度の改善を待つ場合があります。');
 try {
 const adventure = await adventureSession.start(target, {
-spot: nearbySpot, treasure: selectedGachaTreasure, choices, distanceKm: spotDistance, playerName: name, ...(profileIdentity.current?{discovererUid:profileIdentity.current}:{}), ...(trialSelection ? { walkingTrial: trialSelection } : {}), ...(approximateSelection ? { distanceKind: 'straight-line' as const } : {}),
+spot: nearbySpot, treasure: selectedGachaTreasure, choices, distanceKm: spotDistance, playerName: name, ...(profileIdentity.current?{discovererUid:profileIdentity.current}:{}), ...(trialSelection ? { walkingTrial: trialSelection } : {}), ...(usesStraightLineDistance(approximateSelection, choices.distance) ? { distanceKind: 'straight-line' as const } : {}),
 }, choices.distance === '？km' || trialSelection || approximateSelection ? undefined : getDepartureWalkingDistance);
 if (!adventure || operation !== adventureOperationRef.current) return;
 rememberCurrentFix(adventure.departure);
@@ -2588,6 +2597,8 @@ onClick={closeTreasureRegistration}
 </button>
 </div>
 ) : (
+<>
+<BathPhotoNotice visible={choices.mood===BATH_MOOD||['🎡 遊び・エンタメ｜温泉・銭湯','🎡 遊び・エンタメ｜スパ・サウナ'].includes(treasureCategory)}/>
 <form className="treasure-register-form" onSubmit={handleTreasureRegistration}>
 {releaseFeatures.loading&&<p role="status">投稿の設定を確認しています。カテゴリーを保持したままお待ちください。</p>}
 {releaseFeatures.failed&&<div role="alert"><p>投稿の設定を確認できませんでした。入力はそのまま残っています。</p><button type="button" onClick={()=>{setTreasureSaveError('');releaseFeatures.retry();}}>投稿設定を再確認する</button></div>}
@@ -2687,6 +2698,7 @@ isTreasureSaving || isTreasureLocationLoading || releaseFeatures.loading || rele
 </button>
 </div>
 </form>
+</>
 )}
 </section>
 
@@ -2725,7 +2737,8 @@ group.key !== 'time' &&
 (group.key !== 'foodGenre' || choices.mood === 'グルメ') &&
 (group.key !== 'dateGenre' || choices.mood === 'デート') &&
 (group.key !== 'eventGenre' || choices.mood === 'イベント') &&
-(group.key !== 'shrineGenre' || choices.mood === '神社・お寺')
+(group.key !== 'shrineGenre' || choices.mood === '神社・お寺') &&
+(group.key !== 'bathGenre' || choices.mood === BATH_MOOD)
 )
 .map((group) => (
 <fieldset
@@ -2797,6 +2810,7 @@ type="button"
 </div>
 )}
 
+{choices.mood===BATH_MOOD&&choices.bathGenre&&<div className="coin-item"><span className="coin-title">お風呂</span><strong>{choices.bathGenre}</strong></div>}
 {choices.mood === 'グルメ' && choices.foodGenre && (
 <div className="coin-item coin-wide">
 <span className="coin-title">グルメジャンル</span>
@@ -3040,7 +3054,7 @@ setScreen('condition');
 : `${getOptionIcon(choices.mood) || '💎'} ${choices.mood}`} />
 </p>
 <h3>{displayPlace}</h3>{approximateSelection && <p>実際の徒歩距離・所要時間はGoogleマップで確認。経路が見つからない場合や立入禁止の場合は、冒険を完了せず目的地を選び直してください。</p>}{trialSelection && <p>徒歩検索・試験版：道路から施設までの到達は未確認です。到着は登録座標へのGPS判定で確認します。</p>}
-{spotDistance !== null && <p className="destination-distance"><IconText text="👣 " />{approximateSelection ? '現在地から直線距離：' : trialSelection ? '推定徒歩距離（道路網部分）' : selectedGachaTreasure ? '直線距離' : '徒歩ルート'} 約{spotDistance.toFixed(1)}km</p>}
+{spotDistance !== null && <p className="destination-distance"><IconText text="👣 " />{usesStraightLineDistance(approximateSelection, choices.distance) ? '現在地から直線距離：' : trialSelection ? '推定徒歩距離（道路網部分）' : selectedGachaTreasure ? '直線距離' : '徒歩ルート'} 約{spotDistance.toFixed(1)}km</p>}
 <p>
 {selectedGachaTreasure
 ? selectedGachaTreasure.comment || 'コメントはありません。'

@@ -50,6 +50,13 @@ inRangeWithoutPhoto,
 ]);
 });
 
+it.each([{budget:'～500円'},{time:'昼'},{budget:'無料',time:'夜'}])('does not infer unknown user-post price or hours for %j',refinements=>{
+ expect(getEligibleRegisteredTreasures([treasure()],{latitude:35,longitude:139},'カフェ',{min:0,max:2},'',refinements)).toEqual([]);
+});
+it('keeps user-post candidates when optional price/time refinements are not specified',()=>{
+ expect(getEligibleRegisteredTreasures([treasure()],{latitude:35,longitude:139},'カフェ',{min:0,max:2},'',{budget:'気にしない',time:'おまかせ'})).toHaveLength(1);
+});
+
 it('returns no registered candidates for an empty list', () => {
 expect(getEligibleRegisteredTreasures(
 [],
@@ -86,7 +93,7 @@ expect(selectNormalSearchCandidate([], registered, () => 0)?.source).toBe('treas
 expect(selectNormalSearchCandidate([], [], () => 0)).toBeNull();
 });
 
-it('balances by source when both sources exist instead of by item count', () => {
+it('balances user and catalog sources instead of the combined OSM item count', () => {
 const registered = getEligibleRegisteredTreasures(
 [treasure()],
 { latitude: 35, longitude: 139 },
@@ -94,8 +101,8 @@ const registered = getEligibleRegisteredTreasures(
 { min: 0, max: 2 }
 );
 
-expect(selectNormalSearchCandidate(['a', 'b', 'c'], registered, () => 0.25)?.source).toBe('treasure');
-expect(selectNormalSearchCandidate(['a', 'b', 'c'], registered, () => 0.75)?.source).toBe('overpass');
+expect(selectNormalSearchCandidate([{tags:{'catalog:id':'verified-store'}}, {tags:{}}, {tags:{}}], registered, () => 0.25)?.source).toBe('treasure');
+expect(selectNormalSearchCandidate([{tags:{'catalog:id':'verified-store'}}, {tags:{}}, {tags:{}}], registered, () => 0.75)?.source).toBe('overpass');
 });
 
 it('keeps Overpass candidates when Supabase loading fails', async () => {

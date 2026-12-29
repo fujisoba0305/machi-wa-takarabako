@@ -1,3 +1,4 @@
+import {bathFromTags} from './bathing.ts';
 import {PostingError} from './onsitePosting.js';
 import {postingCategoryGroups,postingCategoryParts} from './treasureCategories.js';
 export const RESULT_PHOTO_VERSION='catalog-result-photo-v1' as const;
@@ -16,6 +17,7 @@ export function arrivedPostingCategory(adventure:any):string|undefined{
   return typeof value==='string'&&postingCategoryParts(value)?value:undefined;
  }
  if(!arrivedCatalogTarget(adventure))return;
+ const bath=bathFromTags(adventure.result.spot.tags);if(bath)return ['スパ','サウナ'].includes(bath.facilityType)?'🎡 遊び・エンタメ｜スパ・サウナ':'🎡 遊び・エンタメ｜温泉・銭湯';
  const category=adventure.result.spot.tags?.['catalog:category'];
  const parent:Record<string,string>={'カフェ':'☕ カフェ','自然':'🌳 自然','写真':'📷 写真スポット','神社／お寺':'⛩️ 神社・お寺','グルメ':'🍜 グルメ','エンタメ':'🎡 遊び・エンタメ','その他':'💎 その他'};
  const value=parent[category];

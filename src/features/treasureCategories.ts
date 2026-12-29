@@ -1,3 +1,4 @@
+import {BATH_MOOD} from './bathing.ts';
 // Display categories are independent of OSM search moods. Never rewrite legacy rows.
 export const collectionCategories = [
  {label:'自然・絶景',value:'🌿 自然・絶景',icon:'🌿',legacy:['🌳 自然','📷 写真スポット'],moods:['自然','写真','ストレス解消']},
@@ -14,7 +15,7 @@ export const collectionCategories = [
 export const legacyTreasureCategories=['☕ カフェ','🍜 グルメ','⛩️ 神社・お寺','🌳 自然','📷 写真スポット','🏪 お店','💎 その他'] as const;
 
 // Gacha moods describe an intention; posting categories describe a place.
-export const gachaMoodOptions=['カフェ','自然','写真','ストレス解消','デート','神社・お寺','グルメ','イベント','おまかせ'];
+export const gachaMoodOptions=['カフェ','自然','写真','ストレス解消','デート','神社・お寺','グルメ','イベント',BATH_MOOD,'おまかせ'];
 export const gachaFoodGenres=['おまかせ','和食','イタリアン','中華','韓国料理','ラーメン','カレー','スイーツ'];
 export const postingCategoryGroups=[
  {value:'☕ カフェ',label:'☕ カフェ',children:['喫茶店','スイーツ','その他'],moods:['カフェ','グルメ']},

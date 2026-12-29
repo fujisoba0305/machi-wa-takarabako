@@ -1,3 +1,4 @@
+import {BathPhotoNotice} from './BathInfo';import {isBathDestination} from '../features/bathing';
 import {OperatorCatalogAttribution} from './OperatorCatalogAttribution';
 import {buildGoogleMapsDirectionsUrl} from '../features/googleMaps';
 import {RelatedSiteLink} from './RelatedSiteLink';
@@ -34,7 +35,7 @@ export function WalkingScreen({ adventure, busy, registering, message, onDiscove
       <h1><IconText text="🚶 宝物を探して" /><br />ウォーキング中！</h1>
       <p>道の途中にも、きっと宝物がある。</p>
     </header>
-    <article className="walking-destination walking-glass">
+    <BathPhotoNotice visible={isBathDestination(adventure.result)}/><article className="walking-destination walking-glass">
       {destination.imageUrl && failedImage !== destination.imageUrl &&
         <img src={destination.imageUrl} alt={destination.name} onError={() => setFailedImage(destination.imageUrl)} className="walking-destination-photo" />}
       <div className="walking-destination-body">

@@ -1,0 +1,30 @@
+import {describe,it,expect} from 'vitest';
+import {PriorityDrawHistory,priorityFacilityPools,facilityDrawKey,matchesLegacyRefinements} from './priorityGacha';
+import {selectNormalSearchCandidate} from './normalTreasureCandidates';
+import {selectApproximateSearchCandidate} from './approximateCandidateWeighting';
+import {mergeCatalogFacilities} from '../services/operatorCatalog';
+const osm=(id=1)=>({type:'node',id,distanceKm:4,tags:{name:'OSM'}});
+const catalog=(id=1,genre='スイーツ')=>({type:'catalog',id,distanceKm:4,tags:{name:'Catalog','catalog:id':'catalog-'+id,'catalog:genre':genre,'catalog:products':'確認済み商品'}});
+const treasure=(id=1)=>({source:'treasure' as const,treasure:{id,name:'投稿',comment:'',category:'🍜 グルメ',latitude:35,longitude:139,image_url:null},distanceKm:4});
+const seeded=(seed=123456)=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
+it('keeps known 24-hour OSM facilities eligible at night and excludes unknown hours',()=>{expect(matchesLegacyRefinements({opening_hours:'24/7'},{time:'夜'})).toBe(true);expect(matchesLegacyRefinements({}, {time:'夜'})).toBe(false);});
+it('honors explicit weekday opening intervals in Japan time',()=>{const monday=new Date('2026-12-28T00:00:00Z');expect(matchesLegacyRefinements({opening_hours:'Mo-Fr 09:00-18:00; Sa 10:00-14:00; Su off'},{time:'昼'},monday)).toBe(true);expect(matchesLegacyRefinements({opening_hours:'Mo-Fr 09:00-18:00; Sa 10:00-14:00; Su off'},{time:'夜'},monday)).toBe(false);});
+it('does not infer holiday exceptions, conflicting rules or unparseable hours',()=>{for(const text of ['Mo-Fr 09:00-18:00; PH off','sunrise-sunset','Mo-Fr 09:00-18:00; Mo off','Mo 25:00-28:00'])expect(matchesLegacyRefinements({opening_hours:text},{time:'昼'})).toBe(false);});
+it('does not infer a purchase price from free admission or empty metadata',()=>{expect(matchesLegacyRefinements({fee:'no',opening_hours:'24/7'},{budget:'～500円',time:'昼'})).toBe(false);expect(matchesLegacyRefinements({},{})).toBe(true);});
+const wrappers=[['uniform',(g:any[],t:any[],r:()=>number,h?:PriorityDrawHistory)=>selectNormalSearchCandidate(g,t,r,h)],['weighted',(g:any[],t:any[],r:()=>number,h?:PriorityDrawHistory)=>selectApproximateSearchCandidate(g,t,5,r,h)]] as const;
+describe.each(wrappers)('%s priority draw',(_name,select)=>{
+ it('user only: 100 percent user even with many OSM facilities',()=>{for(const r of [0,.499999,.5,.999999])expect(select([osm(1),osm(2)],[treasure()],()=>r)?.source).toBe('treasure');});
+ it('catalog only: 100 percent catalog regardless of OSM pool size or genre',()=>{for(const genre of ['スイーツ','商店街','温泉','ラーメン','サウナ','パン屋'])for(const r of [0,.499999,.5,.999999]){const result=select([osm(1),osm(2),catalog(9,genre)],[],()=>r);expect(result).toMatchObject({source:'overpass',candidate:{tags:{'catalog:id':'catalog-9'}}});}});
+ it('both sources: exact 50 percent boundary, OSM never selected',()=>{expect(select([osm(),catalog(9)],[treasure()],()=>.499999)?.source).toBe('treasure');expect(select([osm(),catalog(9)],[treasure()],()=>.5)).toMatchObject({candidate:{tags:{'catalog:id':'catalog-9'}}});});
+ it('only a successful empty primary pair permits OSM',()=>{expect(select([osm()],[],()=>.9)).toMatchObject({candidate:{type:'node'}});expect(select([],[],()=>.9)).toBeNull();});
+ it('verifies source probabilities over 100,000 draws independently of pool size',()=>{const rows=[...Array.from({length:200},(_,i)=>osm(i+1)),catalog(500),catalog(501)],r=seeded(),counts={treasure:0,catalog:0,osm:0};for(let n=0;n<100000;n++){const picked=select(rows,[treasure()],r);if(picked?.source==='treasure')counts.treasure++;else if(picked?.candidate.tags?.['catalog:id'])counts.catalog++;else counts.osm++;}expect(counts.osm).toBe(0);expect(Math.abs(counts.treasure/100000-.5)).toBeLessThan(.005);expect(counts.catalog+counts.treasure).toBe(100000);console.info(JSON.stringify({mode:_name,draws:100000,...counts}));},20000);
+ it('avoids consecutive repeats within the chosen source without shifting the 50 percent coin',()=>{const h=new PriorityDrawHistory(),r=seeded(987),rows=[catalog(1),catalog(2)],posts=[treasure(1),treasure(2)];h.setContext({latitude:35,longitude:139},{distance:'5km'});let users=0;const previous=new Map();for(let n=0;n<20000;n++){const picked=select(rows,posts,r,h)!;const source=picked.source==='treasure'?'user':'catalog',id=picked.source==='treasure'?picked.treasure.id:facilityDrawKey(picked.candidate);expect(previous.get(source)).not.toBe(id);previous.set(source,id);if(source==='user')users++;}expect(Math.abs(users/20000-.5)).toBeLessThan(.015);});
+ it('permits the single available facility again and keeps history out of source data',()=>{const h=new PriorityDrawHistory(),row=catalog(),before=JSON.stringify(row);for(let n=0;n<10;n++)expect(select([row,row],[],()=>.99,h)).toMatchObject({candidate:row});expect(JSON.stringify(row)).toBe(before);});
+});
+it('deduplicates exact OSM references and catalog IDs, retaining operator details and keeping nearby separate shops',()=>{const c={...catalog(2),tags:{...catalog(2).tags,'catalog:osm_id':'node:1'}},r=priorityFacilityPools([osm(1),osm(2),c,c,catalog(3)]);expect(r.catalog).toHaveLength(2);expect(r.osm).toEqual([osm(2)]);expect(r.catalog[0]).toMatchObject({tags:{'catalog:products':'確認済み商品'}});expect(priorityFacilityPools([osm(1),osm(2)]).osm).toHaveLength(2);});
+it('retains operator detail when multiple operator records reference one OSM ID without guessing a base association',()=>{
+ const base=osm(1),first={...catalog(1),tags:{...catalog(1).tags,'catalog:osm_id':'node:1'}},second={...catalog(2),tags:{...catalog(2).tags,'catalog:osm_id':'node:1'}};
+ const merged=mergeCatalogFacilities([base],[first,second])!;expect(merged[0]).toBe(base);
+ const pools=priorityFacilityPools(merged);expect(pools.catalog).toHaveLength(1);expect(pools.osm).toHaveLength(0);
+ expect(selectNormalSearchCandidate(merged,[],()=>.9)).toMatchObject({candidate:{tags:{'catalog:products':'確認済み商品'}}});expect(base.tags).not.toHaveProperty('catalog:id');
+});

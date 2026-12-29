@@ -7,7 +7,9 @@
     "allowSyntheticDefaultImports": true,
     "outDir": "./.verification-cache/config",
     "tsBuildInfoFile": "./.verification-cache/config/build.tsbuildinfo",
-    "target": "ES2020"
+    "target": "ES2020",
+    "allowImportingTsExtensions": true,
+    "emitDeclarationOnly": true
   },
   "include": [
     "server/relatedLinks.ts",
@@ -41,6 +43,8 @@
     "server/catalogMediaRepository.ts",
     "src/features/resultPhotoPosting.ts",
     "src/features/photoCompression.ts",
-    "src/features/photoHeader.ts"
+    "src/features/photoHeader.ts",
+    "src/features/bathing.ts",
+    "src/features/catalogConditions.ts"
   ]
 }

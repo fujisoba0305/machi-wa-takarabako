@@ -1,10 +1,11 @@
+import {BATH_MOOD} from '../features/bathing';
 import { IconText } from './AppIcon';
 import { useState } from 'react';
 import { categoryScenery } from '../features/categoryScenery';
 
 const categories = [
   ['🍴', 'グルメ', 'グルメ'], ['☕', 'カフェ', 'カフェ'], ['⛩️', '神社・お寺', '神社・お寺'],
-  ['🌳', '公園・自然', '自然'], ['📷', '景色・写真', '写真'], ['🧭', 'おまかせ', 'おまかせ'],
+  ['🌳', '公園・自然', '自然'], ['📷', '景色・写真', '写真'], ['♨️','お風呂で癒やされたい',BATH_MOOD], ['🧭', 'おまかせ', 'おまかせ'],
 ];
 export function HomeExplore({ name, onExplore, onCollection }: {
   name: string; onExplore: (mood?: string) => void; onCollection: () => void;

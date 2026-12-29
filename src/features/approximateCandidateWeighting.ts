@@ -1,4 +1,5 @@
-import { REGISTERED_TREASURE_SOURCE_WEIGHT, type RegisteredTreasureCandidate } from './normalTreasureCandidates';
+import {selectPriorityGacha,type PriorityDrawHistory} from './priorityGacha';
+import { type RegisteredTreasureCandidate } from './normalTreasureCandidates';
 
 // Internal ranking estimate only. Never use for displayed distance or GPS arrival.
 export const APPROXIMATE_WALK_FACTOR = 1.1435;
@@ -39,13 +40,9 @@ export function selectApproximateWeighted<T extends { distanceKm: number }>(cand
   return candidates[candidates.length - 1]; // Floating-point rounding only.
 }
 
-/** Keep the existing 50% source branch; weight only within the selected source. */
-export function selectApproximateSearchCandidate<T extends { distanceKm: number }>(
-  general: T[], registered: RegisteredTreasureCandidate[], targetKm: number, random = Math.random
-): { source: 'overpass'; candidate: T } | RegisteredTreasureCandidate | null {
-  if (!general.length && !registered.length) return null;
-  const useTreasure = registered.length > 0 && (!general.length || random() < REGISTERED_TREASURE_SOURCE_WEIGHT);
-  if (useTreasure) return selectApproximateWeighted(registered, targetKm, random);
-  const candidate = selectApproximateWeighted(general, targetKm, random);
-  return candidate ? { source: 'overpass', candidate } : null;
+/** User/catalog source priority; retain existing distance weights inside each source. */
+export function selectApproximateSearchCandidate<T extends {distanceKm:number}>(
+ general:T[],registered:RegisteredTreasureCandidate[],targetKm:number,random=Math.random,history?:PriorityDrawHistory
+):{source:'overpass';candidate:T}|RegisteredTreasureCandidate|null {
+ return selectPriorityGacha(general,registered,random,rows=>selectApproximateWeighted(rows,targetKm,random),rows=>selectApproximateWeighted(rows,targetKm,random),history);
 }

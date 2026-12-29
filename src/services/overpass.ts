@@ -1,3 +1,4 @@
+import { matchesBathOsm } from '../features/bathing';
 import { hasInactiveFacilitySignal } from '../features/facilityAvailability';
 export type Spot = {
 type: string;
@@ -351,4 +352,9 @@ ${nodeOnly(filter, latitude, longitude, radius)}
 `;
 
 return fetchOverpass(buildQuery(queryBody));
+}
+
+export async function getNearbyBaths(latitude:number,longitude:number,radius:number,genre:string) {
+const body=['["amenity"="public_bath"]','["leisure"="sauna"]','["leisure"="spa"]'].map(filter=>nodeAndWay(filter,latitude,longitude,radius)).join("\n");
+return (await fetchOverpass(buildQuery(body))).filter(spot=>matchesBathOsm(spot.tags,genre));
 }

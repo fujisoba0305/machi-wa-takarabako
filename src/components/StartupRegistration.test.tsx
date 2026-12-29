@@ -8,6 +8,13 @@ beforeEach(()=>{vi.clearAllMocks();localStorage.clear();sessionStorage.clear();a
 afterEach(()=>{act(()=>root.unmount());box.remove();vi.useRealTimers();vi.unstubAllGlobals();});
 async function render(){await act(async()=>root.render(<StartupRegistration recoveredName="" onStart={start} onRegistrationNeeded={needed}/>));}
 async function submit(name='冒険者'){await act(async()=>Simulate.change(box.querySelector('input')!,{target:{value:name}} as never));await act(async()=>Simulate.submit(box.querySelector('form')!));}
+it('a missing local name with an existing authenticated session does not create an account or overwrite saved data',async()=>{
+ localStorage.setItem('machiAccountAuth.v1','existing-auth-sentinel');localStorage.setItem('machiTakarabakoExp','500');
+ auth.session.mockResolvedValue({data:{session:session()},error:null});await render();
+ expect(box.querySelector('form')).not.toBeNull();expect(box.textContent).toContain('冒険者名の保存データがありません');
+ expect(auth.login).not.toHaveBeenCalled();expect(gps).not.toHaveBeenCalled();expect(start).not.toHaveBeenCalled();
+ expect(localStorage.getItem('machiAccountAuth.v1')).toBe('existing-auth-sentinel');expect(localStorage.getItem('machiTakarabakoExp')).toBe('500');expect(localStorage.length).toBe(2);
+});
 it('restores a logged-in name and starts without another OAuth or GPS prompt',async()=>{saveAdventurerProfile(localStorage,'a',{name:'保存済み',started:true});auth.session.mockResolvedValue({data:{session:session()},error:null});await render();expect(start).toHaveBeenCalledWith('保存済み');expect(gps).not.toHaveBeenCalled();expect(auth.login).not.toHaveBeenCalled();expect(needed).not.toHaveBeenCalled();});
 it('does not offer name submission or request GPS before Google login',async()=>{await render();expect(box.querySelector('form')).toBeNull();expect(box.textContent).toContain('ログイン完了まで位置情報は取得しません');expect(gps).not.toHaveBeenCalled();expect(start).not.toHaveBeenCalled();expect(localStorage.length).toBe(0);});
 it('does not import a guest or another account name into a new Google account',async()=>{saveAdventurerProfile(localStorage,null,{name:'ゲスト',started:true});saveAdventurerProfile(localStorage,'b',{name:'他の人',started:true});auth.session.mockResolvedValue({data:{session:session()},error:null});await render();expect(start).not.toHaveBeenCalled();expect(box.querySelector('input')?.value).toBe('');await submit('A');expect(readAdventurerProfile(localStorage,'a')?.name).toBe('A');expect(readAdventurerProfile(localStorage,'b')?.name).toBe('他の人');});

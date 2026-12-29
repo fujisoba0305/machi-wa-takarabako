@@ -1,8 +1,10 @@
+import {BATH_MOOD} from './bathing';
+import {selectPriorityGacha,uniformDraw,hasEvidenceRefinement,PRIORITY_USER_SOURCE_WEIGHT,type PriorityDrawHistory} from './priorityGacha';
 import {newCategoryMatchesMood,postingCategoryParts} from './treasureCategories';
 import type { Treasure } from '../services/treasures';
 import { calculateDistance } from './distance';
 
-export const REGISTERED_TREASURE_SOURCE_WEIGHT = 0.5;
+export const REGISTERED_TREASURE_SOURCE_WEIGHT = PRIORITY_USER_SOURCE_WEIGHT;
 
 const treasureCategoriesByMood: Record<string, string[]> = {
 カフェ: ['☕ カフェ'],
@@ -46,6 +48,7 @@ treasuresError: treasuresResult.status === 'rejected' ? treasuresResult.reason :
 }
 
 export function matchesTreasureMood(category: string, mood: string) {
+if(mood===BATH_MOOD)return ['♨️ 温泉・癒やし','🎡 遊び・エンタメ｜温泉・銭湯','🎡 遊び・エンタメ｜スパ・サウナ'].includes(category);
 return (treasureCategoriesByMood[mood]?.includes(category) ?? false) || newCategoryMatchesMood(category,mood);
 }
 
@@ -54,10 +57,12 @@ treasures: Treasure[],
 currentLocation: { latitude: number; longitude: number },
 mood: string,
 distanceRangeKm: { min: number; max: number },
-foodGenre = ''
+foodGenre = '',
+refinements: {budget?:string;time?:string;bathGenre?:string} = {}
 ): RegisteredTreasureCandidate[] {
 // Existing treasure records have no cuisine field. Do not guess from their names.
 // Only explicit child cuisine is eligible for a specific genre; legacy names are never guessed.
+if(hasEvidenceRefinement(refinements)||mood===BATH_MOOD&&refinements.bathGenre&&refinements.bathGenre!=='おまかせ')return [];
 return treasures.flatMap((treasure) => {
 if (
 !Number.isFinite(treasure.latitude) ||
@@ -84,22 +89,7 @@ return [{ source: 'treasure' as const, treasure, distanceKm }];
 }
 
 export function selectNormalSearchCandidate<T>(
-overpassCandidates: T[],
-treasureCandidates: RegisteredTreasureCandidate[],
-random = Math.random
-): { source: 'overpass'; candidate: T } | RegisteredTreasureCandidate | null {
-if (overpassCandidates.length === 0 && treasureCandidates.length === 0) return null;
-
-const useTreasure =
-treasureCandidates.length > 0 &&
-(overpassCandidates.length === 0 || random() < REGISTERED_TREASURE_SOURCE_WEIGHT);
-
-if (useTreasure) {
-return treasureCandidates[Math.floor(random() * treasureCandidates.length)];
-}
-
-return {
-source: 'overpass',
-candidate: overpassCandidates[Math.floor(random() * overpassCandidates.length)],
-};
+ overpassCandidates:T[],treasureCandidates:RegisteredTreasureCandidate[],random=Math.random,history?:PriorityDrawHistory
+):{source:'overpass';candidate:T}|RegisteredTreasureCandidate|null {
+ return selectPriorityGacha(overpassCandidates,treasureCandidates,random,rows=>uniformDraw(rows,random),rows=>uniformDraw(rows,random),history);
 }

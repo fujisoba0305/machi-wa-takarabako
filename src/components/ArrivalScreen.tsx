@@ -1,3 +1,4 @@
+import {BathPhotoNotice} from './BathInfo';import {isBathDestination} from '../features/bathing';
 import { IconText } from './AppIcon';
 import type { CSSProperties } from 'react';
 import type { ActiveAdventure } from '../features/activeAdventure';
@@ -32,7 +33,7 @@ export function ArrivalScreen({ adventure, rank, onHome, onNext, onRate, onPost,
       <div><dt>{adventure.result.distanceKind === 'straight-line' ? '検索時の直線距離' : adventure.result.walkingTrial ? '検索時の推定徒歩距離' : '出発時の徒歩ルート距離'}</dt><dd>{destination.distanceLabel}</dd></div>
       <div><dt>冒険開始からの経過時間</dt><dd>{elapsedMinutes < 1 ? '1分未満' : `${elapsedMinutes}分`}</dd></div>
     </dl><p>{adventure.result.distanceKind === 'straight-line' ? '直線距離は検索時の目安です。実際に歩いた距離ではありません。' : 'ルート距離は出発時の案内です。実際に歩いた距離ではありません。'}</p></details>
-    <div className="arrival-actions">
+    <BathPhotoNotice visible={isBathDestination(adventure.result)}/><div className="arrival-actions">
       {onPost&&<><button type="button" className="arrival-post" onClick={onPost} disabled={posting} aria-describedby="arrival-post-note"><IconText text={posting?'📷 投稿画面を準備しています…':'📷 宝物（写真）を投稿する'} /></button><p id="arrival-post-note" className="arrival-post-note">写真投稿は任意です。投稿せずにホームへ戻ったり、次の冒険へ進んだりできます。</p></>}
       {adventure.target.kind === 'treasure' && <button type="button" className="arrival-rate" onClick={onRate}><IconText text="⭐ この宝物を評価する" /></button>}
       <button type="button" className="arrival-next" onClick={onNext}><IconText text="🧭 次の冒険に行く" /></button>
