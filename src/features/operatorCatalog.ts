@@ -1,5 +1,5 @@
-import {catalogBudgetCeiling,catalogTimeUnrestricted} from './catalogConditions.ts';
-import {BATH_MOOD,bathTypes,parseBathDetails,bathPublishIssues,bathBudgetCost,type BathDetails} from './bathing.ts';
+import {catalogBudgetCeiling,catalogTimeUnrestricted} from './catalogConditions.js';
+import {BATH_MOOD,bathTypes,parseBathDetails,bathPublishIssues,bathBudgetCost,type BathDetails} from './bathing.js';
 /** Operator collection only. Never a user-post Treasure, receipt, reward or consent. */
 export type CatalogCategory='カフェ'|'自然'|'写真'|'神社／お寺'|'グルメ'|'エンタメ'|'その他';
 export type CoordinatePrecision='entrance'|'poi'|'representative'|'address_centroid'|'area_center'|'unknown';

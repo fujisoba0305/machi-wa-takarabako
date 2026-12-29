@@ -1,4 +1,4 @@
-import {bathFromTags} from './bathing.ts';
+import {bathFromTags} from './bathing.js';
 import {PostingError} from './onsitePosting.js';
 import {postingCategoryGroups,postingCategoryParts} from './treasureCategories.js';
 export const RESULT_PHOTO_VERSION='catalog-result-photo-v1' as const;

@@ -1,4 +1,4 @@
-import {BATH_MOOD} from './bathing.ts';
+import {BATH_MOOD} from './bathing.js';
 // Display categories are independent of OSM search moods. Never rewrite legacy rows.
 export const collectionCategories = [
  {label:'自然・絶景',value:'🌿 自然・絶景',icon:'🌿',legacy:['🌳 自然','📷 写真スポット'],moods:['自然','写真','ストレス解消']},
