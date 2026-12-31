@@ -15,7 +15,7 @@
     "pretest": "node scripts-verify-api-layout.mjs && node scripts-prepare-walking-v30.mjs",
     "verify:walking-data": "node scripts-prepare-walking-v30.mjs --verify",
     "catalog": "node --import tsx scripts/catalog/cli.mjs",
-    "test:catalog": "node --import tsx --test scripts/catalog/catalog.node-check.mjs scripts/catalog/sync.node-check.mjs scripts/catalog/compare.node-check.mjs scripts/catalog/assessment.node-check.mjs scripts/catalog/enrichment.node-check.mjs scripts/catalog/integration.node-check.mjs scripts/catalog/linkPreview.node-check.mjs scripts/catalog/publicAccess.node-check.mjs scripts/catalog/researchReconciliation.node-check.mjs",
+    "test:catalog": "node --import tsx --test scripts/catalog/catalog.node-check.mjs scripts/catalog/sync.node-check.mjs scripts/catalog/compare.node-check.mjs scripts/catalog/assessment.node-check.mjs scripts/catalog/enrichment.node-check.mjs scripts/catalog/integration.node-check.mjs scripts/catalog/linkPreview.node-check.mjs scripts/catalog/publicAccess.node-check.mjs scripts/catalog/researchReconciliation.node-check.mjs scripts/catalog/ramenImport.node-check.mjs scripts/catalog/ramenEvidence.node-check.mjs scripts/catalog/facilityAdmission.node-check.mjs scripts/catalog/ramenResearch.node-check.mjs",
     "catalog:local": "node --import tsx scripts/catalog/start-local.mjs",
     "verify:api-runtime": "node scripts-verify-api-runtime.mjs"
   },

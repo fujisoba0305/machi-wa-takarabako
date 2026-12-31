@@ -45,6 +45,7 @@
     "src/features/photoCompression.ts",
     "src/features/photoHeader.ts",
     "src/features/bathing.ts",
-    "src/features/catalogConditions.ts"
+    "src/features/catalogConditions.ts",
+    "src/features/ramen.ts"
   ]
 }

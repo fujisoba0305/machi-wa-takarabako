@@ -1,0 +1,3 @@
+import {ramenGenres} from '../../src/features/ramen.ts';
+/** Preserve the source object/IDs. Imported claims are drafts until evidence review. */
+export function adaptRamenRows(rows){if(!Array.isArray(rows)||rows.length>25000)throw Error('ラーメンデータは25,000件以下の配列で指定してください');const ids=new Set();return rows.map(r=>{if(!r||typeof r!=='object'||typeof r.id!=='string'||!r.id.trim()||ids.has(r.id))throw Error('施設IDが未設定または重複しています');if(!ramenGenres.includes(r.genre))throw Error('ラーメンの分類を確認してください');ids.add(r.id);return {...r,mainCategory:'グルメ',subCategory:'ラーメン',tags:[...new Set(['ラーメン',r.genre,...(Array.isArray(r.tags)?r.tags:[])])],budgetMin:null,budgetMax:null,businessStatus:'unknown',lastCheckedDate:r.last_checked,enrichmentHoldReason:'identity_unconfirmed'};});}
