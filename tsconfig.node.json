@@ -46,6 +46,9 @@
     "src/features/photoHeader.ts",
     "src/features/bathing.ts",
     "src/features/catalogConditions.ts",
-    "src/features/ramen.ts"
+    "src/features/ramen.ts",
+    "src/features/cafe.ts",
+    "src/features/catalogAddress.ts",
+    "src/features/catalogEvidenceUrl.ts"
   ]
 }

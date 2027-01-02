@@ -1,0 +1,15 @@
+import{describe,it,expect}from'vitest';
+import{catalogEvidenceUrl,validCatalogEvidenceUrl}from'./catalogEvidenceUrl';
+import{normalizeCatalogRow,catalogPublishIssues,matchesCatalog}from'./operatorCatalog';
+import{parseCafeDetails}from'./cafe';
+const mixed='https://example.com/shop/1/ ; rewritten summary of https://example.com/shop/1/';
+function spot(){const s=normalizeCatalogRow({name:'確認用の店舗',address:'東京都中央区1-2-3',category:'カフェ',sourceUrls:['https://example.com/shop/1/'],coordinate:{latitude:35,longitude:139,provider:'fixture',precision:'poi',sourceUrl:'https://example.com/shop/1/',license:'fixture',attribution:'fixture',accessible:null}}).spot;return{...s,id:'fixture',numericId:1,publication:'public' as const,verification:{status:'verified' as const,reviewedAt:new Date().toISOString(),evidenceUrl:'https://example.com/shop/1/',validUntil:new Date(Date.now()+86400000).toISOString(),licenseConfirmed:true}};}
+describe('catalog evidence URL and research note separation',()=>{
+ it('accepts a single HTTP(S) URL and legitimate encoded path/query',()=>{expect(catalogEvidenceUrl('https://example.com/a%20b?x=1&y=2')).toBe('https://example.com/a%20b?x=1&y=2');expect(catalogEvidenceUrl(null)).toBeNull();});
+ it.each([mixed,mixed.split(' ').join('%20'),'https://example.com/\nhttps://example.org/','https://example.com/　調査メモ','javascript:alert(1)','https://user:pass@example.com/'])('rejects unsafe or combined URL: %s',v=>{expect(()=>catalogEvidenceUrl(v)).toThrow();expect(validCatalogEvidenceUrl(v)).toBe(false);});
+ it('marks contaminated imports invalid for every category',()=>{for(const category of['カフェ','グルメ','自然','その他']){const imported=normalizeCatalogRow({name:'確認店',address:'確認住所',category,sourceUrls:[mixed]});expect(imported.issues.length).toBeGreaterThan(0);expect(imported.spot.sourceUrls).not.toContain(mixed);}});
+ it('rejects café identity evidence independently of the publication evidence',()=>{expect(()=>parseCafeDetails({genre:'純喫茶',identityVerified:true,identitySourceUrl:mixed,identityCheckedAt:new Date().toISOString(),priceVerified:false,hoursVerified:false,closedDaysVerified:false})).toThrow();});
+ it('rejects contaminated evidence at publication and candidate filtering',()=>{const s=spot();s.verification.evidenceUrl=mixed;expect(catalogPublishIssues(s)).toContain('URL形式・調査メモの分離');expect(matchesCatalog(s,{latitude:35,longitude:139,radiusMeters:1000,mood:'カフェ'})).toBe(false);});
+ it('validates secondary store and coordinate links, not just the primary proof',()=>{for(const change of[(s:ReturnType<typeof spot>)=>{s.sourceUrls=[mixed]},(s:ReturnType<typeof spot>)=>{s.coordinate!.sourceUrl=mixed}]){const s=spot();change(s);expect(catalogPublishIssues(s)).toContain('URL形式・調査メモの分離');}});
+ it('keeps notes separate without making optional price/hours mandatory',()=>{const s=spot();expect(catalogPublishIssues(s)).toEqual([]);expect(normalizeCatalogRow({name:s.name,address:s.address,category:'カフェ',sourceUrls:['https://example.com/shop/1/'],researchNotes:['店舗ページの店名と住所を照合。追加調査メモ。']}).spot.researchNotes).toEqual(['店舗ページの店名と住所を照合。追加調査メモ。']);});
+});

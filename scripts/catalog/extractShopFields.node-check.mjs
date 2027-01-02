@@ -1,0 +1,3 @@
+import{test}from'node:test';import assert from'node:assert/strict';import{extractShopFields}from'./extractShopFields.mjs';
+test('extracts identity tables without substituting advertisements or English structured addresses',()=>{const p=extractShopFields('<title>確認喫茶</title><script type="application/ld+json">{"address":"Tokyo"}</script><table><tr><th>店名</th><td>確認喫茶</td></tr><tr><th>住所</th><td>東京都中央区日本橋1-2-3</td></tr></table><aside>別店舗 東京都中央区日本橋9-9-9</aside>');assert.equal(p.sourceName,'確認喫茶');assert.equal(p.sourceAddress,'東京都中央区日本橋1-2-3');assert(p.structuredIdentity);});
+test('unreadable identity is not mistaken for a verified business',()=>{assert(!extractShopFields('<title>店舗一覧</title><h1>カフェ一覧</h1>').structuredIdentity);});
